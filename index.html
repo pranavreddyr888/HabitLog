@@ -361,8 +361,6 @@
         import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
         import {
             getAuth,
-            signInAnonymously,
-            signInWithCustomToken,
             GoogleAuthProvider,
             signInWithPopup,
             signOut,
@@ -375,13 +373,22 @@
             onSnapshot
         } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
 
-        // Environment-provided Firebase configuration & App ID
-        const appId = typeof __app_id !== 'undefined' ? __app_id : 'habitlog-app';
-        const firebaseConfig = typeof __firebase_config !== 'undefined' ? JSON.parse(__firebase_config) : null;
+        // Your Firebase Project Configuration
+        const firebaseConfig = {
+            apiKey: "AIzaSyCFqg0V96HiU30ZvkmZJ6UXLlB_RrUlwlw",
+            authDomain: "habitlog-78d6f.firebaseapp.com",
+            projectId: "habitlog-78d6f",
+            storageBucket: "habitlog-78d6f.firebasestorage.app",
+            messagingSenderId: "566992586359",
+            appId: "1:566992586359:web:d4222bb5c289ec02f26872",
+            measurementId: "G-Y7H67G7L23"
+        };
 
-        let app = null;
-        let auth = null;
-        let db = null;
+        const app = initializeApp(firebaseConfig);
+        const auth = getAuth(app);
+        const db = getFirestore(app);
+        const googleProvider = new GoogleAuthProvider();
+
         let currentUser = null;
         let unsubscribeDoc = null;
         let noteSaveTimer = null;
@@ -389,9 +396,9 @@
         const COLORS = ['#6366f1', '#10b981', '#f59e0b', '#ec4899', '#06b6d4', '#8b5cf6', '#f43f5e'];
 
         let data = {
-            habits: [],   // [{ id, name, category, emoji, color }]
-            logs: {},     // { "YYYY-MM-DD": { habitId: true } }
-            ratings: {}   // { "YYYY-MM-DD": { score: 1-10, note: "" } }
+            habits: [],
+            logs: {},
+            ratings: {}
         };
 
         let selectedDate = getTodayISO();
@@ -401,6 +408,32 @@
         let scoreChartInstance = null;
         let habitChartInstance = null;
         let confirmCallback = null;
+
+        /** Date Helpers */
+        function getTodayISO() {
+            const d = new Date();
+            const tzOffset = d.getTimezoneOffset() * 60000;
+            return new Date(d - tzOffset).toISOString().split('T')[0];
+        }
+
+        function formatDateLabel(iso) {
+            const today = getTodayISO();
+            if (iso === today) return 'Today';
+            const d = new Date(iso + 'T00:00:00');
+            return d.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' });
+        }
+
+        function getLastNDates(n) {
+            const dates = [];
+            const base = new Date(getTodayISO() + 'T00:00:00');
+            for (let i = n - 1; i >= 0; i--) {
+                const d = new Date(base);
+                d.setDate(base.getDate() - i);
+                const tzOffset = d.getTimezoneOffset() * 60000;
+                dates.push(new Date(d - tzOffset).toISOString().split('T')[0]);
+            }
+            return dates;
+        }
 
         /** UI Helpers */
         function setSyncStatus(state, label) {
@@ -435,24 +468,37 @@
 
             if (user) {
                 banner.classList.remove('hidden');
-                uidDisplay.textContent = user.uid;
-                if (user.isAnonymous) {
-                    btnText.textContent = 'Sign In';
-                    badge.textContent = 'Anonymous Cloud Sync';
-                } else {
-                    btnText.textContent = user.displayName || user.email || 'Sign Out';
-                    badge.textContent = 'Signed in with Google';
-                }
+                uidDisplay.textContent = user.email || user.uid;
+                btnText.textContent = user.displayName ? user.displayName.split(' ')[0] : 'Sign Out';
+                badge.textContent = 'Signed in with Google';
             } else {
                 banner.classList.add('hidden');
                 btnText.textContent = 'Sign In';
             }
         }
 
-        /** Firestore Persistence */
+        /** Local Storage Fallback (when signed out) */
+        function loadLocal() {
+            try {
+                const raw = localStorage.getItem('habitlog_local_data');
+                if (raw) {
+                    const parsed = JSON.parse(raw);
+                    data.habits = Array.isArray(parsed.habits) ? parsed.habits : [];
+                    data.logs = parsed.logs && typeof parsed.logs === 'object' ? parsed.logs : {};
+                    data.ratings = parsed.ratings && typeof parsed.ratings === 'object' ? parsed.ratings : {};
+                }
+            } catch (e) {}
+        }
+
+        function saveLocal() {
+            try {
+                localStorage.setItem('habitlog_local_data', JSON.stringify(data));
+            } catch (e) {}
+        }
+
+        /** Firestore Persistence (matches rules: /users/{userId}/{document=**}) */
         function getUserDocRef(uid) {
-            // Strict RULE 1 path: /artifacts/{appId}/users/{userId}/{collectionName}/{docId}
-            return doc(db, 'artifacts', appId, 'users', uid, 'habitlog', 'state');
+            return doc(db, 'users', uid, 'habitlog', 'state');
         }
 
         function subscribeToUserData(uid) {
@@ -480,7 +526,11 @@
         }
 
         async function saveToCloud() {
-            if (!db || !currentUser) return;
+            saveLocal();
+            if (!db || !currentUser) {
+                setSyncStatus('local', 'Local mode');
+                return;
+            }
             setSyncStatus('syncing', 'Saving...');
             try {
                 await setDoc(getUserDocRef(currentUser.uid), {
@@ -488,522 +538,239 @@
                     logs: data.logs,
                     ratings: data.ratings,
                     updatedAt: Date.now()
-                });
+                }, { merge: true });
                 setSyncStatus('synced', 'Synced');
             } catch (err) {
-                console.error('Failed to save to Firestore:', err);
-                setSyncStatus('error', 'Save failed');
-                showToast('Could not sync to cloud. Please try again.');
+                console.error('Save error:', err);
+                setSyncStatus('error', 'Sync failed');
+                showToast('Could not sync to cloud');
             }
         }
 
-        /** Firebase Initialization & Auth */
-        async function initFirebase() {
-            if (!firebaseConfig) {
-                setSyncStatus('error', 'No Firebase config');
-                renderAll();
-                return;
-            }
-            try {
-                app = initializeApp(firebaseConfig);
-                auth = getAuth(app);
-                db = getFirestore(app);
-
-                // Authenticate first (RULE 3)
-                if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
-                    await signInWithCustomToken(auth, __initial_auth_token);
-                } else {
-                    await signInAnonymously(auth);
-                }
-
-                onAuthStateChanged(auth, (user) => {
-                    currentUser = user;
-                    updateAuthUI(user);
-                    if (user) {
-                        subscribeToUserData(user.uid);
-                    } else {
-                        data = { habits: [], logs: {}, ratings: {} };
-                        setSyncStatus('error', 'Signed out');
-                        renderAll();
-                    }
-                });
-            } catch (err) {
-                console.error('Firebase init error:', err);
-                setSyncStatus('error', 'Offline');
+        /** Auth Listener */
+        onAuthStateChanged(auth, (user) => {
+            currentUser = user;
+            updateAuthUI(user);
+            if (user) {
+                subscribeToUserData(user.uid);
+            } else {
+                if (unsubscribeDoc) unsubscribeDoc();
+                loadLocal();
+                setSyncStatus('local', 'Sign in to sync');
                 renderAll();
             }
-        }
+        });
 
         window.handleAuthClick = async function () {
-            if (!auth) {
-                showToast('Firebase is not configured in this preview.');
-                return;
-            }
-            try {
-                if (currentUser && !currentUser.isAnonymous) {
+            if (currentUser) {
+                openConfirmModal('Sign Out', 'Sign out of your Google account on this device?', 'Sign Out', async () => {
                     await signOut(auth);
-                    await signInAnonymously(auth);
                     showToast('Signed out');
-                } else {
-                    const provider = new GoogleAuthProvider();
-                    await signInWithPopup(auth, provider);
-                    showToast('Signed in with Google!');
+                });
+            } else {
+                try {
+                    await signInWithPopup(auth, googleProvider);
+                    showToast('Signed in with Google');
+                } catch (err) {
+                    console.error('Auth error:', err);
+                    showToast(err.message || 'Sign-in failed');
                 }
-            } catch (err) {
-                console.error('Auth error:', err);
-                showToast('Sign-in cancelled or unavailable in this frame.');
             }
         };
 
-        /** Date Utilities */
-        function getTodayISO() {
-            const d = new Date();
-            const off = d.getTimezoneOffset();
-            return new Date(d.getTime() - off * 60000).toISOString().split('T')[0];
+        /** Theme */
+        function initTheme() {
+            const saved = localStorage.getItem('habitlog_theme');
+            if (saved === 'dark') {
+                document.documentElement.classList.add('dark');
+                document.getElementById('icon-sun').classList.remove('hidden');
+                document.getElementById('icon-moon').classList.add('hidden');
+            }
         }
+        window.toggleTheme = function () {
+            const isDark = document.documentElement.classList.toggle('dark');
+            localStorage.setItem('habitlog_theme', isDark ? 'dark' : 'light');
+            document.getElementById('icon-sun').classList.toggle('hidden', !isDark);
+            document.getElementById('icon-moon').classList.toggle('hidden', isDark);
+            if (activeTab === 'graphs') renderGraphs();
+        };
 
-        function addDaysISO(iso, delta) {
-            const d = new Date(iso + 'T00:00:00');
+        /** Tabs & Date */
+        window.switchTab = function (tab) {
+            activeTab = tab;
+            document.querySelectorAll('.tab-panel').forEach(p => p.classList.add('hidden'));
+            document.getElementById('tab-' + tab).classList.remove('hidden');
+            document.getElementById('date-bar').classList.toggle('hidden', tab !== 'today');
+
+            document.querySelectorAll('.nav-desktop').forEach(b => {
+                const active = b.dataset.tab === tab;
+                b.className = 'nav-desktop px-4 py-1.5 rounded-lg text-sm font-medium transition-all ' + (
+                    active ? 'bg-white dark:bg-slate-900 text-indigo-600 dark:text-indigo-400 shadow-sm' : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+                );
+            });
+            document.querySelectorAll('.nav-mobile').forEach(b => {
+                const active = b.dataset.tab === tab;
+                b.className = 'nav-mobile flex flex-col items-center py-1.5 rounded-xl text-xs font-medium transition-colors ' + (
+                    active ? 'text-indigo-600 dark:text-indigo-400 bg-indigo-50 dark:bg-indigo-950/40' : 'text-slate-500 dark:text-slate-400'
+                );
+            });
+
+            if (tab === 'graphs') renderGraphs();
+            if (tab === 'scorecard') renderScorecard();
+        };
+
+        window.setDate = function (val) {
+            if (!val) return;
+            selectedDate = val;
+            renderToday();
+        };
+        window.shiftDate = function (delta) {
+            const d = new Date(selectedDate + 'T00:00:00');
             d.setDate(d.getDate() + delta);
-            const off = d.getTimezoneOffset();
-            return new Date(d.getTime() - off * 60000).toISOString().split('T')[0];
-        }
+            const tzOffset = d.getTimezoneOffset() * 60000;
+            selectedDate = new Date(d - tzOffset).toISOString().split('T')[0];
+            renderToday();
+        };
+        window.goToday = function () {
+            selectedDate = getTodayISO();
+            renderToday();
+        };
 
-        function formatDateLabel(iso) {
-            const today = getTodayISO();
-            if (iso === today) return 'Today';
-            if (iso === addDaysISO(today, -1)) return 'Yesterday';
-            const d = new Date(iso + 'T00:00:00');
-            return d.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
-        }
-
-        function shortLabel(iso) {
-            const d = new Date(iso + 'T00:00:00');
-            return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
-        }
-
-        /** Streak & Stats Calculations */
-        function isDone(habitId, iso) {
-            return Boolean(data.logs[iso] && data.logs[iso][habitId]);
-        }
-
-        function getCurrentStreak(habitId) {
-            let streak = 0;
-            let cursor = getTodayISO();
-            if (!isDone(habitId, cursor)) cursor = addDaysISO(cursor, -1);
-            while (isDone(habitId, cursor)) {
-                streak++;
-                cursor = addDaysISO(cursor, -1);
-            }
-            return streak;
-        }
-
-        function getBestStreak(habitId) {
-            let best = 0;
-            let current = 0;
-            const dates = Object.keys(data.logs).sort();
-            if (dates.length === 0) return 0;
-            let cursor = dates[0];
-            const today = getTodayISO();
-            while (cursor <= today) {
-                if (isDone(habitId, cursor)) {
-                    current++;
-                    if (current > best) best = current;
-                } else {
-                    current = 0;
-                }
-                cursor = addDaysISO(cursor, 1);
-            }
-            return best;
-        }
-
-        function getHabitRate(habitId, days = 30) {
-            const today = getTodayISO();
-            let count = 0;
-            for (let i = 0; i < days; i++) {
-                if (isDone(habitId, addDaysISO(today, -i))) count++;
-            }
-            return Math.round((count / days) * 100);
-        }
-
-        /** Rendering */
+        /** Render Functions */
         function renderAll() {
+            renderToday();
+            if (activeTab === 'graphs') renderGraphs();
+            if (activeTab === 'scorecard') renderScorecard();
+        }
+
+        function renderToday() {
             document.getElementById('date-picker').value = selectedDate;
             document.getElementById('date-label').textContent = formatDateLabel(selectedDate);
-            renderHabits();
-            renderDayRating();
-            renderScorecard();
-            populateHabitSelect();
-            if (activeTab === 'graphs') {
-                renderScoreChart();
-                renderHabitChart();
-            }
-        }
 
-        function renderHabits() {
             const list = document.getElementById('habit-list');
             const empty = document.getElementById('empty-habits');
-            const badge = document.getElementById('today-progress-badge');
-
-            const doneCount = data.habits.filter(h => isDone(h.id, selectedDate)).length;
-            badge.textContent = `${doneCount} / ${data.habits.length} done`;
+            const dayLogs = data.logs[selectedDate] || {};
 
             if (data.habits.length === 0) {
                 list.innerHTML = '';
                 empty.classList.remove('hidden');
-                return;
-            }
-            empty.classList.add('hidden');
-
-            list.innerHTML = data.habits.map(h => {
-                const checked = isDone(h.id, selectedDate);
-                const cur = getCurrentStreak(h.id);
-                const best = getBestStreak(h.id);
-                return `
-                <div class="bg-white dark:bg-slate-900 rounded-2xl p-3.5 sm:p-4 border border-slate-200 dark:border-slate-800 shadow-sm flex items-center justify-between gap-3 transition-all">
-                    <div class="flex items-center space-x-3.5 min-w-0 flex-1 cursor-pointer" onclick="toggleHabit('${h.id}')">
-                        <button type="button" class="w-10 h-10 rounded-xl flex items-center justify-center shrink-0 border-2 transition-all ${checked ? 'border-transparent text-white animate-pop' : 'border-slate-300 dark:border-slate-600 bg-slate-50 dark:bg-slate-800'}" style="${checked ? `background-color:${h.color};` : ''}">
-                            ${checked ? '<svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="3" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"></path></svg>' : ''}
-                        </button>
-                        <div class="min-w-0 flex-1">
-                            <div class="flex items-center space-x-1.5 flex-wrap">
-                                ${h.emoji ? `<span class="text-base">${escapeHtml(h.emoji)}</span>` : `<span class="w-2.5 h-2.5 rounded-full shrink-0" style="background-color:${h.color}"></span>`}
-                                <span class="font-semibold text-slate-900 dark:text-white truncate ${checked ? 'line-through opacity-60' : ''}">${escapeHtml(h.name)}</span>
-                                ${h.category ? `<span class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400">${escapeHtml(h.category)}</span>` : ''}
-                            </div>
-                            <div class="text-xs text-slate-400 mt-0.5 flex items-center space-x-2">
-                                <span class="${cur > 0 ? 'text-amber-500 font-semibold' : ''}">🔥 ${cur}d streak</span>
-                                <span>• Best ${best}d</span>
+                document.getElementById('today-progress-badge').textContent = '0 / 0 done';
+            } else {
+                empty.classList.add('hidden');
+                let doneCount = 0;
+                list.innerHTML = data.habits.map(h => {
+                    const checked = !!dayLogs[h.id];
+                    if (checked) doneCount++;
+                    return `
+                        <div class="group bg-white dark:bg-slate-900 rounded-2xl p-3.5 border border-slate-200 dark:border-slate-800 shadow-sm flex items-center justify-between gap-3 transition-all hover:border-slate-300 dark:hover:border-slate-700">
+                            <button onclick="toggleHabit('${h.id}')" class="flex items-center space-x-3.5 flex-1 text-left min-w-0">
+                                <span class="w-7 h-7 rounded-xl border-2 flex items-center justify-center shrink-0 transition-all ${checked ? 'animate-pop text-white border-transparent' : 'border-slate-300 dark:border-slate-600'}" style="${checked ? `background-color:${h.color};` : ''}">
+                                    ${checked ? '<svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="3" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"></path></svg>' : ''}
+                                </span>
+                                <div class="min-w-0">
+                                    <p class="font-semibold text-sm truncate ${checked ? 'line-through text-slate-400 dark:text-slate-500' : 'text-slate-900 dark:text-white'}">
+                                        ${h.emoji ? `<span class="mr-1.5">${h.emoji}</span>` : ''}${escapeHtml(h.name)}
+                                    </p>
+                                    <span class="text-xs text-slate-400">${escapeHtml(h.category || 'General')}</span>
+                                </div>
+                            </button>
+                            <div class="flex items-center space-x-1 shrink-0">
+                                <button onclick="openHabitModal('${h.id}')" title="Edit" class="p-1.5 rounded-lg text-slate-400 hover:text-indigo-600 hover:bg-slate-100 dark:hover:bg-slate-800">
+                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z"></path></svg>
+                                </button>
+                                <button onclick="confirmDeleteHabit('${h.id}')" title="Delete" class="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-slate-100 dark:hover:bg-slate-800">
+                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path></svg>
+                                </button>
                             </div>
                         </div>
-                    </div>
-                    <div class="flex items-center space-x-1 shrink-0">
-                        <button onclick="openEditHabitModal('${h.id}')" title="Edit habit" class="p-2 rounded-lg text-slate-400 hover:text-indigo-600 hover:bg-indigo-50 dark:hover:bg-indigo-900/20 transition-colors">
-                            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"></path></svg>
-                        </button>
-                        <button onclick="confirmDeleteHabit('${h.id}')" title="Delete habit" class="p-2 rounded-lg text-slate-400 hover:text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-900/20 transition-colors">
-                            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path></svg>
-                        </button>
-                    </div>
-                </div>`;
+                    `;
+                }).join('');
+                document.getElementById('today-progress-badge').textContent = `${doneCount} / ${data.habits.length} done`;
+            }
+
+            // Render Day Rating
+            const ratingObj = data.ratings[selectedDate] || {};
+            const currentScore = ratingObj.score || null;
+            document.getElementById('rating-display').textContent = currentScore !== null ? currentScore : '–';
+            document.getElementById('day-note').value = ratingObj.note || '';
+            document.getElementById('clear-rating-btn').classList.toggle('hidden', currentScore === null && !ratingObj.note);
+            document.getElementById('rating-saved-status').textContent = currentScore !== null ? `Rated ${currentScore}/10` : 'Tap a number to rate';
+
+            const btnContainer = document.getElementById('rating-buttons');
+            btnContainer.innerHTML = Array.from({ length: 10 }, (_, i) => i + 1).map(n => {
+                const active = currentScore === n;
+                return `<button onclick="setDayRating(${n})" class="py-2 rounded-xl text-sm font-bold transition-all ${active ? 'bg-indigo-600 text-white shadow-sm scale-105' : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700'}">${n}</button>`;
             }).join('');
         }
 
-        function renderDayRating() {
-            const entry = data.ratings[selectedDate] || {};
-            const score = entry.score || null;
-            const note = entry.note || '';
-
-            document.getElementById('rating-display').textContent = score ? score : '–';
-            const noteEl = document.getElementById('day-note');
-            if (document.activeElement !== noteEl) noteEl.value = note;
-            document.getElementById('rating-saved-status').textContent = score ? `Saved for ${formatDateLabel(selectedDate)}` : 'Tap a number to rate';
-            document.getElementById('clear-rating-btn').classList.toggle('hidden', !score && !note);
-
-            const wrap = document.getElementById('rating-buttons');
-            wrap.innerHTML = Array.from({ length: 10 }, (_, i) => i + 1).map(n => {
-                const active = score === n;
-                return `<button type="button" onclick="setDayRating(${n})" class="py-2 rounded-xl text-sm font-bold transition-all ${active ? 'bg-indigo-600 text-white shadow-sm scale-105' : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-indigo-50 dark:hover:bg-slate-700'}">${n}</button>`;
-            }).join('');
-        }
-
-        function renderScorecard() {
-            let totalDone = 0;
-            Object.values(data.logs).forEach(dayMap => {
-                Object.values(dayMap).forEach(v => { if (v) totalDone++; });
-            });
-
-            let overallRate = 0;
-            if (data.habits.length > 0) {
-                const sumRates = data.habits.reduce((acc, h) => acc + getHabitRate(h.id, 30), 0);
-                overallRate = Math.round(sumRates / data.habits.length);
-            }
-
-            const scores = Object.values(data.ratings).map(r => r.score).filter(s => typeof s === 'number' && s > 0);
-            const avgRating = scores.length > 0 ? (scores.reduce((a, b) => a + b, 0) / scores.length).toFixed(1) : '–';
-            const bestStreak = data.habits.length > 0 ? Math.max(...data.habits.map(h => getBestStreak(h.id)), 0) : 0;
-
-            document.getElementById('sc-total-done').textContent = totalDone;
-            document.getElementById('sc-rate').textContent = `${overallRate}%`;
-            document.getElementById('sc-avg-rating').textContent = avgRating === '–' ? '–' : `${avgRating}/10`;
-            document.getElementById('sc-best-streak').textContent = `${bestStreak}d`;
-
-            const tbody = document.getElementById('scorecard-body');
-            if (data.habits.length === 0) {
-                tbody.innerHTML = '<tr><td colspan="5" class="py-8 text-center text-slate-400">No habits added yet.</td></tr>';
-                return;
-            }
-            tbody.innerHTML = data.habits.map(h => `
-                <tr class="hover:bg-slate-50 dark:hover:bg-slate-800/40">
-                    <td class="py-3 px-5 font-semibold text-slate-900 dark:text-white flex items-center space-x-2">
-                        ${h.emoji ? `<span>${escapeHtml(h.emoji)}</span>` : `<span class="w-2.5 h-2.5 rounded-full" style="background-color:${h.color}"></span>`}
-                        <span>${escapeHtml(h.name)}</span>
-                    </td>
-                    <td class="py-3 px-4 text-center font-bold text-amber-500">${getCurrentStreak(h.id)}d</td>
-                    <td class="py-3 px-4 text-center font-medium">${getBestStreak(h.id)}d</td>
-                    <td class="py-3 px-4 text-center">
-                        <span class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-indigo-50 dark:bg-indigo-900/30 text-indigo-600 dark:text-indigo-400">${getHabitRate(h.id, 30)}%</span>
-                    </td>
-                    <td class="py-3 px-5 text-right space-x-2">
-                        <button onclick="openEditHabitModal('${h.id}')" class="text-xs font-medium text-indigo-600 dark:text-indigo-400 hover:underline">Edit</button>
-                        <button onclick="confirmDeleteHabit('${h.id}')" class="text-xs font-medium text-rose-500 hover:underline">Delete</button>
-                    </td>
-                </tr>
-            `).join('');
-        }
-
-        /** Charts */
-        function chartColors() {
-            const dark = document.documentElement.classList.contains('dark');
-            return {
-                text: dark ? '#94a3b8' : '#64748b',
-                grid: dark ? 'rgba(51,65,85,0.45)' : 'rgba(226,232,240,0.9)'
-            };
-        }
-
-        window.setScoreRange = function (range) {
-            scoreRange = range;
-            updateToggleStyle('btn-score-weekly', 'btn-score-monthly', range === 'weekly');
-            renderScoreChart();
-        };
-
-        window.setHabitRange = function (range) {
-            habitRange = range;
-            updateToggleStyle('btn-habit-weekly', 'btn-habit-monthly', range === 'weekly');
-            renderHabitChart();
-        };
-
-        function updateToggleStyle(wId, mId, isWeekly) {
-            const active = 'px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-all bg-white dark:bg-slate-700 text-indigo-600 dark:text-indigo-400 shadow-sm';
-            const inactive = 'px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-all text-slate-500 dark:text-slate-400';
-            document.getElementById(wId).className = isWeekly ? active : inactive;
-            document.getElementById(mId).className = isWeekly ? inactive : active;
-        }
-
-        function renderScoreChart() {
-            const canvas = document.getElementById('scoreChart');
-            if (!canvas) return;
-            const days = scoreRange === 'weekly' ? 7 : 30;
-            const today = getTodayISO();
-            const labels = [];
-            const values = [];
-
-            for (let i = days - 1; i >= 0; i--) {
-                const iso = addDaysISO(today, -i);
-                labels.push(shortLabel(iso));
-                values.push(data.ratings[iso] && data.ratings[iso].score ? data.ratings[iso].score : null);
-            }
-
-            if (scoreChartInstance) scoreChartInstance.destroy();
-            const c = chartColors();
-
-            scoreChartInstance = new Chart(canvas, {
-                type: 'line',
-                data: {
-                    labels,
-                    datasets: [{
-                        label: 'Day Rating',
-                        data: values,
-                        borderColor: '#6366f1',
-                        backgroundColor: 'rgba(99, 102, 241, 0.12)',
-                        borderWidth: 3,
-                        fill: true,
-                        spanGaps: true,
-                        tension: 0.3,
-                        pointRadius: days === 7 ? 5 : 3,
-                        pointBackgroundColor: '#6366f1'
-                    }]
-                },
-                options: {
-                    responsive: true,
-                    maintainAspectRatio: false,
-                    plugins: { legend: { display: false } },
-                    scales: {
-                        y: { min: 0, max: 10, ticks: { stepSize: 2, color: c.text }, grid: { color: c.grid } },
-                        x: { ticks: { color: c.text, maxTicksLimit: days === 7 ? 7 : 10 }, grid: { display: false } }
-                    }
-                }
-            });
-        }
-
-        function populateHabitSelect() {
-            const select = document.getElementById('habit-select');
-            const prev = select.value;
-            select.innerHTML = data.habits.map(h => `<option value="${h.id}">${h.emoji ? escapeHtml(h.emoji) + ' ' : ''}${escapeHtml(h.name)}</option>`).join('');
-            if (data.habits.some(h => h.id === prev)) select.value = prev;
-        }
-
-        window.renderHabitChart = function () {
-            const empty = document.getElementById('habit-graph-empty');
-            const wrap = document.getElementById('habit-graph-wrap');
-            const select = document.getElementById('habit-select');
-
-            if (data.habits.length === 0) {
-                empty.classList.remove('hidden');
-                wrap.classList.add('hidden');
-                select.classList.add('hidden');
-                return;
-            }
-            empty.classList.add('hidden');
-            wrap.classList.remove('hidden');
-            select.classList.remove('hidden');
-
-            const habit = data.habits.find(h => h.id === select.value) || data.habits[0];
-            if (!habit) return;
-
-            const days = habitRange === 'weekly' ? 7 : 30;
-            const today = getTodayISO();
-            const labels = [];
-            const values = [];
-
-            for (let i = days - 1; i >= 0; i--) {
-                const iso = addDaysISO(today, -i);
-                labels.push(shortLabel(iso));
-                values.push(isDone(habit.id, iso) ? 1 : 0);
-            }
-
-            if (habitChartInstance) habitChartInstance.destroy();
-            const c = chartColors();
-
-            habitChartInstance = new Chart(document.getElementById('habitChart'), {
-                type: 'bar',
-                data: {
-                    labels,
-                    datasets: [{
-                        data: values,
-                        backgroundColor: values.map(v => v ? habit.color : 'rgba(148,163,184,0.2)'),
-                        borderRadius: 6,
-                        maxBarThickness: 32
-                    }]
-                },
-                options: {
-                    responsive: true,
-                    maintainAspectRatio: false,
-                    plugins: {
-                        legend: { display: false },
-                        tooltip: { callbacks: { label: ctx => ctx.raw ? 'Completed' : 'Not completed' } }
-                    },
-                    scales: {
-                        y: { min: 0, max: 1, ticks: { stepSize: 1, color: c.text, callback: v => v === 1 ? 'Done' : 'No' }, grid: { color: c.grid } },
-                        x: { ticks: { color: c.text, maxTicksLimit: days === 7 ? 7 : 10 }, grid: { display: false } }
-                    }
-                }
-            });
-        };
-
-        /** Actions exposed to window */
         window.toggleHabit = function (id) {
             if (!data.logs[selectedDate]) data.logs[selectedDate] = {};
-            data.logs[selectedDate][id] = !data.logs[selectedDate][id];
-            if (!data.logs[selectedDate][id]) delete data.logs[selectedDate][id];
-            renderAll();
+            if (data.logs[selectedDate][id]) {
+                delete data.logs[selectedDate][id];
+            } else {
+                data.logs[selectedDate][id] = true;
+            }
+            renderToday();
             saveToCloud();
         };
 
         window.setDayRating = function (score) {
             if (!data.ratings[selectedDate]) data.ratings[selectedDate] = {};
             data.ratings[selectedDate].score = score;
-            renderDayRating();
-            renderScorecard();
-            if (activeTab === 'graphs') renderScoreChart();
+            renderToday();
             saveToCloud();
         };
 
-        window.debounceSaveNote = function (note) {
+        window.debounceSaveNote = function (val) {
             if (!data.ratings[selectedDate]) data.ratings[selectedDate] = {};
-            data.ratings[selectedDate].note = note;
-            document.getElementById('clear-rating-btn').classList.toggle('hidden', !data.ratings[selectedDate].score && !note);
+            data.ratings[selectedDate].note = val;
+            document.getElementById('rating-saved-status').textContent = 'Saving note...';
             clearTimeout(noteSaveTimer);
-            noteSaveTimer = setTimeout(() => saveToCloud(), 600);
+            noteSaveTimer = setTimeout(() => {
+                saveToCloud();
+                document.getElementById('rating-saved-status').textContent = 'Note saved';
+                document.getElementById('clear-rating-btn').classList.remove('hidden');
+            }, 600);
         };
 
         window.clearDayRating = function () {
             delete data.ratings[selectedDate];
-            renderDayRating();
-            renderScorecard();
-            if (activeTab === 'graphs') renderScoreChart();
+            renderToday();
             saveToCloud();
         };
 
-        window.setDate = function (iso) {
-            if (!iso) return;
-            selectedDate = iso;
-            renderAll();
-        };
-
-        window.shiftDate = function (delta) {
-            selectedDate = addDaysISO(selectedDate, delta);
-            renderAll();
-        };
-
-        window.goToday = function () {
-            selectedDate = getTodayISO();
-            renderAll();
-        };
-
-        window.switchTab = function (tab) {
-            activeTab = tab;
-            document.querySelectorAll('.tab-panel').forEach(p => p.classList.add('hidden'));
-            document.getElementById(`tab-${tab}`).classList.remove('hidden');
-            document.getElementById('date-bar').classList.toggle('hidden', tab !== 'today');
-
-            document.querySelectorAll('.nav-desktop').forEach(b => {
-                b.className = b.dataset.tab === tab
-                    ? 'nav-desktop px-4 py-1.5 rounded-lg text-sm font-semibold transition-all bg-white dark:bg-slate-700 text-indigo-600 dark:text-indigo-400 shadow-sm'
-                    : 'nav-desktop px-4 py-1.5 rounded-lg text-sm font-medium transition-all text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white';
-            });
-
-            document.querySelectorAll('.nav-mobile').forEach(b => {
-                b.className = b.dataset.tab === tab
-                    ? 'nav-mobile flex flex-col items-center py-1.5 rounded-xl text-xs font-bold transition-colors text-indigo-600 dark:text-indigo-400 bg-indigo-50 dark:bg-indigo-900/30'
-                    : 'nav-mobile flex flex-col items-center py-1.5 rounded-xl text-xs font-medium transition-colors text-slate-500 dark:text-slate-400';
-            });
-
-            if (tab === 'graphs') {
-                setTimeout(() => { renderScoreChart(); renderHabitChart(); }, 30);
-            }
-        };
-
-        /** Modals */
-        function renderColorOptions(selected) {
-            document.getElementById('color-options').innerHTML = COLORS.map(c =>
-                `<button type="button" onclick="selectColor('${c}')" class="w-7 h-7 rounded-full transition-transform ${c === selected ? 'ring-2 ring-offset-2 ring-slate-400 dark:ring-offset-slate-900 scale-110' : 'hover:scale-105'}" style="background-color:${c}"></button>`
-            ).join('');
-            document.getElementById('input-color').value = selected;
+        /** Habit Modal */
+        function renderColorOptions(selectedColor) {
+            document.getElementById('input-color').value = selectedColor;
+            document.getElementById('color-options').innerHTML = COLORS.map(c => `
+                <button type="button" onclick="selectColor('${c}')" class="w-7 h-7 rounded-full transition-transform ${c === selectedColor ? 'ring-2 ring-offset-2 ring-indigo-500 dark:ring-offset-slate-900 scale-110' : ''}" style="background-color:${c};"></button>
+            `).join('');
         }
+        window.selectColor = renderColorOptions;
 
-        window.selectColor = function (c) { renderColorOptions(c); };
-
-        window.openHabitModal = function () {
-            document.getElementById('habit-modal-title').textContent = 'New Habit';
-            document.getElementById('habit-submit-btn').textContent = 'Add Habit';
-            document.getElementById('edit-habit-id').value = '';
-            document.getElementById('input-name').value = '';
-            document.getElementById('input-category').value = 'Health';
-            document.getElementById('input-emoji').value = '';
-            renderColorOptions(COLORS[0]);
+        window.openHabitModal = function (editId = '') {
+            document.getElementById('edit-habit-id').value = editId;
+            if (editId) {
+                const h = data.habits.find(x => x.id === editId);
+                if (!h) return;
+                document.getElementById('habit-modal-title').textContent = 'Edit Habit';
+                document.getElementById('habit-submit-btn').textContent = 'Save Changes';
+                document.getElementById('input-name').value = h.name;
+                document.getElementById('input-category').value = h.category || 'General';
+                document.getElementById('input-emoji').value = h.emoji || '';
+                renderColorOptions(h.color || COLORS[0]);
+            } else {
+                document.getElementById('habit-modal-title').textContent = 'New Habit';
+                document.getElementById('habit-submit-btn').textContent = 'Add Habit';
+                document.getElementById('input-name').value = '';
+                document.getElementById('input-category').value = 'Health';
+                document.getElementById('input-emoji').value = '';
+                renderColorOptions(COLORS[0]);
+            }
             const m = document.getElementById('habit-modal');
             m.classList.remove('hidden');
             m.classList.add('flex');
-            setTimeout(() => document.getElementById('input-name').focus(), 50);
         };
-
-        window.openEditHabitModal = function (id) {
-            const h = data.habits.find(item => item.id === id);
-            if (!h) return;
-            document.getElementById('habit-modal-title').textContent = 'Edit Habit';
-            document.getElementById('habit-submit-btn').textContent = 'Save Changes';
-            document.getElementById('edit-habit-id').value = h.id;
-            document.getElementById('input-name').value = h.name;
-            document.getElementById('input-category').value = h.category || 'General';
-            document.getElementById('input-emoji').value = h.emoji || '';
-            renderColorOptions(h.color || COLORS[0]);
-            const m = document.getElementById('habit-modal');
-            m.classList.remove('hidden');
-            m.classList.add('flex');
-            setTimeout(() => document.getElementById('input-name').focus(), 50);
-        };
-
         window.closeHabitModal = function () {
             const m = document.getElementById('habit-modal');
             m.classList.add('hidden');
@@ -1020,80 +787,263 @@
             if (!name) return;
 
             if (editId) {
-                const idx = data.habits.findIndex(item => item.id === editId);
-                if (idx !== -1) {
-                    data.habits[idx] = { ...data.habits[idx], name, category, emoji, color };
-                }
+                const idx = data.habits.findIndex(x => x.id === editId);
+                if (idx !== -1) data.habits[idx] = { ...data.habits[idx], name, category, emoji, color };
+                showToast('Habit updated');
             } else {
                 data.habits.push({ id: 'h_' + Date.now(), name, category, emoji, color });
+                showToast('Habit added');
             }
             closeHabitModal();
             renderAll();
             saveToCloud();
         };
 
-        window.confirmDeleteHabit = function (id) {
-            const h = data.habits.find(item => item.id === id);
-            if (!h) return;
-            document.getElementById('confirm-title').textContent = 'Delete Habit?';
-            document.getElementById('confirm-text').textContent = `Delete "${h.name}" and its check-in history from the cloud?`;
-            confirmCallback = () => {
-                data.habits = data.habits.filter(item => item.id !== id);
-                Object.keys(data.logs).forEach(d => delete data.logs[d][id]);
+        /** Confirm Modal */
+        function openConfirmModal(title, text, yesLabel, onYes) {
+            document.getElementById('confirm-title').textContent = title;
+            document.getElementById('confirm-text').textContent = text;
+            const yesBtn = document.getElementById('confirm-yes');
+            yesBtn.textContent = yesLabel;
+            confirmCallback = onYes;
+            yesBtn.onclick = () => {
+                if (confirmCallback) confirmCallback();
                 closeConfirmModal();
-                renderAll();
-                saveToCloud();
             };
             const m = document.getElementById('confirm-modal');
             m.classList.remove('hidden');
             m.classList.add('flex');
-        };
-
-        window.openClearModal = function () {
-            document.getElementById('confirm-title').textContent = 'Reset All Data?';
-            document.getElementById('confirm-text').textContent = 'This will permanently delete all habits, check-ins, and day ratings from your cloud account.';
-            confirmCallback = () => {
-                data = { habits: [], logs: {}, ratings: {} };
-                closeConfirmModal();
-                renderAll();
-                saveToCloud();
-            };
-            const m = document.getElementById('confirm-modal');
-            m.classList.remove('hidden');
-            m.classList.add('flex');
-        };
-
+        }
         window.closeConfirmModal = function () {
             const m = document.getElementById('confirm-modal');
             m.classList.add('hidden');
             m.classList.remove('flex');
-            confirmCallback = null;
         };
 
-        document.getElementById('confirm-yes').addEventListener('click', () => {
-            if (typeof confirmCallback === 'function') confirmCallback();
-        });
-
-        window.toggleTheme = function () {
-            const html = document.documentElement;
-            html.classList.toggle('dark');
-            const isDark = html.classList.contains('dark');
-            document.getElementById('icon-sun').classList.toggle('hidden', !isDark);
-            document.getElementById('icon-moon').classList.toggle('hidden', isDark);
-            if (activeTab === 'graphs') { renderScoreChart(); renderHabitChart(); }
+        window.confirmDeleteHabit = function (id) {
+            const h = data.habits.find(x => x.id === id);
+            if (!h) return;
+            openConfirmModal('Delete Habit', `Remove "${h.name}" and its history?`, 'Delete', () => {
+                data.habits = data.habits.filter(x => x.id !== id);
+                Object.keys(data.logs).forEach(d => { if (data.logs[d]) delete data.logs[d][id]; });
+                renderAll();
+                saveToCloud();
+                showToast('Habit deleted');
+            });
         };
 
-        function escapeHtml(str) {
-            return String(str).replace(/[&<>"']/g, s => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[s]));
+        window.openClearModal = function () {
+            openConfirmModal('Reset All Data', 'This will delete all habits, logs, and ratings.', 'Reset Everything', () => {
+                data = { habits: [], logs: {}, ratings: {} };
+                renderAll();
+                saveToCloud();
+                showToast('All data cleared');
+            });
+        };
+
+        /** Graphs */
+        window.setScoreRange = function (r) {
+            scoreRange = r;
+            renderGraphs();
+        };
+        window.setHabitRange = function (r) {
+            habitRange = r;
+            renderHabitChart();
+        };
+
+        function updateRangeButtons(prefix, range) {
+            ['weekly', 'monthly'].forEach(r => {
+                const btn = document.getElementById(`btn-${prefix}-${r}`);
+                btn.className = 'px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-all ' + (
+                    r === range ? 'bg-white dark:bg-slate-900 text-indigo-600 dark:text-indigo-400 shadow-sm' : 'text-slate-500 dark:text-slate-400'
+                );
+            });
         }
 
-        /** Boot */
-        window.onload = function () {
-            updateToggleStyle('btn-score-weekly', 'btn-score-monthly', true);
-            updateToggleStyle('btn-habit-weekly', 'btn-habit-monthly', true);
-            switchTab('today');
-            initFirebase();
+        function renderGraphs() {
+            updateRangeButtons('score', scoreRange);
+            const isDark = document.documentElement.classList.contains('dark');
+            const gridColor = isDark ? 'rgba(148,163,184,0.12)' : 'rgba(100,116,139,0.12)';
+            const textColor = isDark ? '#94a3b8' : '#64748b';
+
+            const dates = getLastNDates(scoreRange === 'weekly' ? 7 : 30);
+            const labels = dates.map(d => d.slice(5));
+            const scores = dates.map(d => (data.ratings[d] && data.ratings[d].score) ? data.ratings[d].score : null);
+
+            if (scoreChartInstance) scoreChartInstance.destroy();
+            scoreChartInstance = new Chart(document.getElementById('scoreChart').getContext('2d'), {
+                type: 'line',
+                data: {
+                    labels,
+                    datasets: [{
+                        label: 'Day Rating',
+                        data: scores,
+                        borderColor: '#6366f1',
+                        backgroundColor: 'rgba(99, 102, 241, 0.12)',
+                        tension: 0.35,
+                        fill: true,
+                        spanGaps: true,
+                        pointRadius: 4,
+                        pointBackgroundColor: '#6366f1'
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: { legend: { display: false } },
+                    scales: {
+                        y: { min: 0, max: 10, ticks: { color: textColor, stepSize: 2 }, grid: { color: gridColor } },
+                        x: { ticks: { color: textColor }, grid: { display: false } }
+                    }
+                }
+            });
+
+            // Populate habit select
+            const select = document.getElementById('habit-select');
+            const prevVal = select.value;
+            select.innerHTML = data.habits.map(h => `<option value="${h.id}">${h.emoji ? h.emoji + ' ' : ''}${escapeHtml(h.name)}</option>`).join('');
+            if (prevVal && data.habits.some(h => h.id === prevVal)) select.value = prevVal;
+            renderHabitChart();
+        }
+
+        window.renderHabitChart = function () {
+            updateRangeButtons('habit', habitRange);
+            const empty = document.getElementById('habit-graph-empty');
+            const wrap = document.getElementById('habit-graph-wrap');
+            if (data.habits.length === 0) {
+                empty.classList.remove('hidden');
+                wrap.classList.add('hidden');
+                return;
+            }
+            empty.classList.add('hidden');
+            wrap.classList.remove('hidden');
+
+            const habitId = document.getElementById('habit-select').value || data.habits[0].id;
+            const habit = data.habits.find(h => h.id === habitId) || data.habits[0];
+            const isDark = document.documentElement.classList.contains('dark');
+            const textColor = isDark ? '#94a3b8' : '#64748b';
+            const gridColor = isDark ? 'rgba(148,163,184,0.12)' : 'rgba(100,116,139,0.12)';
+
+            const dates = getLastNDates(habitRange === 'weekly' ? 7 : 30);
+            const labels = dates.map(d => d.slice(5));
+            const vals = dates.map(d => (data.logs[d] && data.logs[d][habit.id]) ? 1 : 0);
+
+            if (habitChartInstance) habitChartInstance.destroy();
+            habitChartInstance = new Chart(document.getElementById('habitChart').getContext('2d'), {
+                type: 'bar',
+                data: {
+                    labels,
+                    datasets: [{
+                        label: habit.name,
+                        data: vals,
+                        backgroundColor: habit.color || '#6366f1',
+                        borderRadius: 6
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: { legend: { display: false } },
+                    scales: {
+                        y: { min: 0, max: 1, ticks: { stepSize: 1, color: textColor, callback: v => v === 1 ? 'Done' : '' }, grid: { color: gridColor } },
+                        x: { ticks: { color: textColor }, grid: { display: false } }
+                    }
+                }
+            });
         };
+
+        /** Scorecard */
+        function getStreaks(habitId) {
+            const today = getTodayISO();
+            let current = 0;
+            let d = new Date(today + 'T00:00:00');
+            for (let i = 0; i < 365; i++) {
+                const tzOffset = d.getTimezoneOffset() * 60000;
+                const iso = new Date(d - tzOffset).toISOString().split('T')[0];
+                if (data.logs[iso] && data.logs[iso][habitId]) {
+                    current++;
+                    d.setDate(d.getDate() - 1);
+                } else {
+                    if (i === 0) { d.setDate(d.getDate() - 1); continue; }
+                    break;
+                }
+            }
+            const sortedDates = Object.keys(data.logs).sort();
+            let best = 0, run = 0, prev = null;
+            for (const iso of sortedDates) {
+                if (data.logs[iso] && data.logs[iso][habitId]) {
+                    if (prev) {
+                        const diff = (new Date(iso + 'T00:00:00') - new Date(prev + 'T00:00:00')) / 86400000;
+                        run = diff === 1 ? run + 1 : 1;
+                    } else {
+                        run = 1;
+                    }
+                    if (run > best) best = run;
+                    prev = iso;
+                }
+            }
+            return { current, best };
+        }
+
+        function renderScorecard() {
+            let totalDone = 0;
+            Object.values(data.logs).forEach(day => { totalDone += Object.values(day).filter(Boolean).length; });
+            const last30 = getLastNDates(30);
+            const possible = data.habits.length * 30;
+            let done30 = 0;
+            last30.forEach(d => {
+                if (data.logs[d]) {
+                    data.habits.forEach(h => { if (data.logs[d][h.id]) done30++; });
+                }
+            });
+            const rate30 = possible > 0 ? Math.round((done30 / possible) * 100) : 0;
+
+            const ratingsArr = Object.values(data.ratings).map(r => r.score).filter(s => typeof s === 'number');
+            const avgRating = ratingsArr.length > 0 ? (ratingsArr.reduce((a, b) => a + b, 0) / ratingsArr.length).toFixed(1) : '–';
+
+            let globalBest = 0;
+            const tbody = document.getElementById('scorecard-body');
+            if (data.habits.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="5" class="py-10 text-center text-slate-400 text-sm">No habits tracked yet.</td></tr>`;
+            } else {
+                tbody.innerHTML = data.habits.map(h => {
+                    const st = getStreaks(h.id);
+                    if (st.best > globalBest) globalBest = st.best;
+                    let hDone30 = 0;
+                    last30.forEach(d => { if (data.logs[d] && data.logs[d][h.id]) hDone30++; });
+                    const hRate = Math.round((hDone30 / 30) * 100);
+                    return `
+                        <tr class="hover:bg-slate-50 dark:hover:bg-slate-800/40">
+                            <td class="py-3.5 px-5 font-semibold text-slate-900 dark:text-white">
+                                <span class="inline-block w-2.5 h-2.5 rounded-full mr-2" style="background-color:${h.color};"></span>
+                                ${h.emoji ? h.emoji + ' ' : ''}${escapeHtml(h.name)}
+                            </td>
+                            <td class="py-3.5 px-4 text-center font-medium">${st.current}d</td>
+                            <td class="py-3.5 px-4 text-center font-medium">${st.best}d</td>
+                            <td class="py-3.5 px-4 text-center font-semibold text-indigo-600 dark:text-indigo-400">${hRate}%</td>
+                            <td class="py-3.5 px-5 text-right">
+                                <button onclick="confirmDeleteHabit('${h.id}')" class="text-xs font-medium text-rose-500 hover:underline">Delete</button>
+                            </td>
+                        </tr>
+                    `;
+                }).join('');
+            }
+
+            document.getElementById('sc-total-done').textContent = totalDone;
+            document.getElementById('sc-rate').textContent = `${rate30}%`;
+            document.getElementById('sc-avg-rating').textContent = avgRating;
+            document.getElementById('sc-best-streak').textContent = `${globalBest}d`;
+        }
+
+        function escapeHtml(str) {
+            return String(str).replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
+        }
+
+        // Init
+        initTheme();
+        switchTab('today');
+        loadLocal();
+        renderAll();
     </script>
 </body>
 </html>
