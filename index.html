@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>HabitLog - Cloud Habit Tracker</title>
+    <title>HabitLog - All-in-One Habit, To-Do & Notes App</title>
     <!-- Tailwind CSS -->
     <script src="https://cdn.tailwindcss.com"></script>
     <!-- Chart.js -->
@@ -44,7 +44,7 @@
 </head>
 <body class="bg-slate-50 text-slate-800 dark:bg-slate-950 dark:text-slate-100 min-h-screen flex flex-col transition-colors duration-200">
 
-    <!-- LOADING SCREEN (shown briefly while checking auth state) -->
+    <!-- LOADING SCREEN -->
     <div id="loading-screen" class="fixed inset-0 z-50 bg-slate-50 dark:bg-slate-950 flex flex-col items-center justify-center">
         <div class="w-12 h-12 rounded-2xl bg-indigo-600 flex items-center justify-center text-white shadow-md mb-4 animate-pulse">
             <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
@@ -54,10 +54,9 @@
         <p class="text-sm font-medium text-slate-500 dark:text-slate-400">Loading HabitLog...</p>
     </div>
 
-    <!-- AUTH SCREEN (Shown when signed out — blocks access to habits) -->
+    <!-- AUTH SCREEN (Blocks access until signed in) -->
     <div id="auth-screen" class="hidden min-h-screen flex flex-col items-center justify-center px-4 py-10">
         <div class="w-full max-w-md bg-white dark:bg-slate-900 rounded-3xl shadow-xl border border-slate-200 dark:border-slate-800 p-7 sm:p-8 animate-fade-in">
-            <!-- Brand Header -->
             <div class="flex flex-col items-center text-center mb-6">
                 <div class="w-12 h-12 rounded-2xl bg-indigo-600 flex items-center justify-center text-white shadow-md mb-3">
                     <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
@@ -65,19 +64,16 @@
                     </svg>
                 </div>
                 <h1 class="text-2xl font-extrabold tracking-tight text-slate-900 dark:text-white">HabitLog</h1>
-                <p class="text-sm text-slate-500 dark:text-slate-400 mt-1">Sign in or create an account to start tracking your habits.</p>
+                <p class="text-sm text-slate-500 dark:text-slate-400 mt-1">Habits, Daily To-Dos, and Quick Notes — all in one place.</p>
             </div>
 
-            <!-- Mode Toggle: Sign In / Create Account -->
             <div class="grid grid-cols-2 gap-1 bg-slate-100 dark:bg-slate-800 p-1 rounded-xl mb-5">
                 <button type="button" id="tab-auth-signin" onclick="setAuthMode('signin')" class="py-2 rounded-lg text-sm font-semibold transition-all bg-white dark:bg-slate-900 text-indigo-600 dark:text-indigo-400 shadow-sm">Sign In</button>
                 <button type="button" id="tab-auth-signup" onclick="setAuthMode('signup')" class="py-2 rounded-lg text-sm font-semibold transition-all text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white">Create Account</button>
             </div>
 
-            <!-- Error Alert -->
             <div id="auth-error" class="hidden mb-4 px-3.5 py-2.5 rounded-xl bg-rose-50 dark:bg-rose-950/50 border border-rose-200 dark:border-rose-900 text-xs font-medium text-rose-600 dark:text-rose-400"></div>
 
-            <!-- Email / Password Form -->
             <form onsubmit="submitAuthForm(event)" class="space-y-4">
                 <div id="auth-name-field" class="hidden">
                     <label class="block text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1.5">Full Name</label>
@@ -96,14 +92,12 @@
                 </button>
             </form>
 
-            <!-- Divider -->
             <div class="flex items-center my-5">
                 <div class="flex-1 border-t border-slate-200 dark:border-slate-800"></div>
                 <span class="px-3 text-xs font-medium text-slate-400">or</span>
                 <div class="flex-1 border-t border-slate-200 dark:border-slate-800"></div>
             </div>
 
-            <!-- Google Sign-In Button -->
             <button type="button" onclick="signInWithGoogle()" class="w-full py-2.5 px-4 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-sm font-semibold flex items-center justify-center space-x-2.5 transition-colors">
                 <svg class="w-4 h-4" viewBox="0 0 24 24" fill="currentColor">
                     <path d="M12.545,10.239v3.821h5.445c-0.712,2.315-2.647,3.972-5.445,3.972c-3.332,0-6.033-2.701-6.033-6.032s2.701-6.032,6.033-6.032c1.498,0,2.866,0.549,3.921,1.453l2.814-2.814C17.503,2.988,15.139,2,12.545,2C7.021,2,2.543,6.477,2.543,12s4.478,10,10.002,10c8.396,0,10.249-7.85,9.426-11.748L12.545,10.239z"/>
@@ -118,7 +112,7 @@
     </div>
 
     <!-- MAIN APP CONTAINER (Only visible when signed in) -->
-    <div id="app-container" class="hidden min-h-screen flex flex-col pb-20 md:pb-8">
+    <div id="app-container" class="hidden min-h-screen flex flex-col pb-24 md:pb-8">
 
         <!-- Header -->
         <header class="sticky top-0 z-30 bg-white/85 dark:bg-slate-900/85 backdrop-blur-md border-b border-slate-200 dark:border-slate-800">
@@ -135,12 +129,14 @@
 
                 <!-- Desktop Tabs -->
                 <nav class="hidden md:flex items-center space-x-1 bg-slate-100 dark:bg-slate-800 p-1 rounded-xl">
-                    <button onclick="switchTab('today')" data-tab="today" class="nav-desktop px-4 py-1.5 rounded-lg text-sm font-medium transition-all">Today</button>
-                    <button onclick="switchTab('graphs')" data-tab="graphs" class="nav-desktop px-4 py-1.5 rounded-lg text-sm font-medium transition-all">Graphs</button>
-                    <button onclick="switchTab('scorecard')" data-tab="scorecard" class="nav-desktop px-4 py-1.5 rounded-lg text-sm font-medium transition-all">Scorecard</button>
+                    <button onclick="switchTab('today')" data-tab="today" class="nav-desktop px-3.5 py-1.5 rounded-lg text-sm font-medium transition-all">Today</button>
+                    <button onclick="switchTab('todo')" data-tab="todo" class="nav-desktop px-3.5 py-1.5 rounded-lg text-sm font-medium transition-all">To-Do</button>
+                    <button onclick="switchTab('notes')" data-tab="notes" class="nav-desktop px-3.5 py-1.5 rounded-lg text-sm font-medium transition-all">Notes</button>
+                    <button onclick="switchTab('graphs')" data-tab="graphs" class="nav-desktop px-3.5 py-1.5 rounded-lg text-sm font-medium transition-all">Graphs</button>
+                    <button onclick="switchTab('scorecard')" data-tab="scorecard" class="nav-desktop px-3.5 py-1.5 rounded-lg text-sm font-medium transition-all">Scorecard</button>
                 </nav>
 
-                <!-- Actions & Sign Out -->
+                <!-- Actions -->
                 <div class="flex items-center space-x-2">
                     <div id="sync-status" class="hidden sm:inline-flex items-center space-x-1.5 px-2.5 py-1 rounded-full text-xs font-medium bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400">
                         <span id="sync-dot" class="w-2 h-2 rounded-full bg-emerald-500"></span>
@@ -152,9 +148,9 @@
                         <svg class="w-4 h-4 sm:hidden" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1"></path></svg>
                     </button>
 
-                    <button onclick="openHabitModal()" class="inline-flex items-center px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-medium shadow-sm transition-colors">
+                    <button onclick="handlePrimaryAction()" id="header-add-btn" class="inline-flex items-center px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-medium shadow-sm transition-colors">
                         <svg class="w-4 h-4 sm:mr-1.5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"></path></svg>
-                        <span class="hidden sm:inline">Add Habit</span>
+                        <span id="header-add-label" class="hidden sm:inline">Add Habit</span>
                     </button>
 
                     <button onclick="toggleTheme()" title="Toggle Theme" class="p-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700 transition-colors">
@@ -177,7 +173,7 @@
                 <span class="font-semibold text-indigo-600 dark:text-indigo-400">Cloud Sync Active</span>
             </div>
 
-            <!-- Date Navigation Bar (visible on Today tab) -->
+            <!-- Date Navigation Bar (visible on Today & To-Do tabs) -->
             <div id="date-bar" class="bg-white dark:bg-slate-900 rounded-2xl p-3.5 mb-5 border border-slate-200 dark:border-slate-800 shadow-sm flex flex-wrap items-center justify-between gap-3">
                 <div class="flex items-center space-x-2">
                     <button onclick="shiftDate(-1)" class="p-2 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 transition-colors" aria-label="Previous day">
@@ -194,7 +190,7 @@
                 <span id="date-label" class="text-sm font-medium text-slate-500 dark:text-slate-400">Today</span>
             </div>
 
-            <!-- TAB: TODAY -->
+            <!-- TAB: TODAY (HABITS + DAY RATING) -->
             <section id="tab-today" class="tab-panel animate-fade-in">
                 <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
                     <!-- Left: Habit Checklist -->
@@ -206,7 +202,6 @@
 
                         <div id="habit-list" class="space-y-2.5"></div>
 
-                        <!-- Clean Empty State -->
                         <div id="empty-habits" class="hidden bg-white dark:bg-slate-900 rounded-2xl border border-dashed border-slate-300 dark:border-slate-700 p-10 text-center">
                             <div class="w-12 h-12 mx-auto mb-3 rounded-2xl bg-indigo-50 dark:bg-indigo-900/30 text-indigo-600 dark:text-indigo-400 flex items-center justify-center">
                                 <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"></path></svg>
@@ -219,7 +214,7 @@
                         </div>
                     </div>
 
-                    <!-- Right: Manual Overall Day Rating -->
+                    <!-- Right: Day Rating -->
                     <div class="lg:col-span-1">
                         <div class="bg-white dark:bg-slate-900 rounded-2xl p-5 border border-slate-200 dark:border-slate-800 shadow-sm lg:sticky lg:top-24">
                             <div class="flex items-center justify-between mb-3">
@@ -236,7 +231,7 @@
                             <div id="rating-buttons" class="grid grid-cols-5 gap-2 mb-4"></div>
 
                             <div class="mb-3">
-                                <label for="day-note" class="block text-xs font-semibold text-slate-500 dark:text-slate-400 mb-1.5">Quick note (optional)</label>
+                                <label for="day-note" class="block text-xs font-semibold text-slate-500 dark:text-slate-400 mb-1.5">Quick reflection (optional)</label>
                                 <textarea id="day-note" rows="3" oninput="debounceSaveNote(this.value)" placeholder="What went well or could be better?" class="w-full px-3 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 border-none text-sm focus:ring-2 focus:ring-indigo-500 outline-none resize-none"></textarea>
                             </div>
 
@@ -246,6 +241,58 @@
                             </div>
                         </div>
                     </div>
+                </div>
+            </section>
+
+            <!-- TAB: DAILY TO-DO LIST -->
+            <section id="tab-todo" class="tab-panel hidden animate-fade-in space-y-4">
+                <div class="bg-white dark:bg-slate-900 rounded-2xl p-4 sm:p-5 border border-slate-200 dark:border-slate-800 shadow-sm">
+                    <div class="flex items-center justify-between mb-3">
+                        <h2 class="text-base font-bold text-slate-900 dark:text-white">Daily To-Do List</h2>
+                        <span id="todo-progress-badge" class="text-xs font-semibold text-slate-500 dark:text-slate-400">0 / 0 done</span>
+                    </div>
+
+                    <form onsubmit="addTodo(event)" class="flex gap-2 mb-4">
+                        <input type="text" id="todo-input" required maxlength="120" placeholder="Add a task for this day..." class="flex-1 px-4 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 border-none text-sm focus:ring-2 focus:ring-indigo-500 outline-none">
+                        <button type="submit" class="px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold shadow-sm transition-colors shrink-0">
+                            Add Task
+                        </button>
+                    </form>
+
+                    <div id="todo-list" class="space-y-2"></div>
+
+                    <div id="empty-todos" class="hidden py-10 text-center text-sm text-slate-400">
+                        No tasks for this day yet. Add one above!
+                    </div>
+                </div>
+            </section>
+
+            <!-- TAB: KEEP-STYLE NOTES -->
+            <section id="tab-notes" class="tab-panel hidden animate-fade-in space-y-5">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div>
+                        <h2 class="text-lg font-bold text-slate-900 dark:text-white">Notes</h2>
+                        <p class="text-xs text-slate-500 dark:text-slate-400">Save quick thoughts, ideas, and reminders</p>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <input type="text" id="notes-search" oninput="renderNotes()" placeholder="Search notes..." class="px-3.5 py-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-sm focus:ring-2 focus:ring-indigo-500 outline-none w-full sm:w-56">
+                        <button onclick="openNoteModal()" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold shrink-0 transition-colors">
+                            + New Note
+                        </button>
+                    </div>
+                </div>
+
+                <div id="notes-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4"></div>
+
+                <div id="empty-notes" class="hidden bg-white dark:bg-slate-900 rounded-2xl border border-dashed border-slate-300 dark:border-slate-700 p-12 text-center">
+                    <div class="w-12 h-12 mx-auto mb-3 rounded-2xl bg-amber-50 dark:bg-amber-900/30 text-amber-500 flex items-center justify-center">
+                        <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"></path></svg>
+                    </div>
+                    <h3 class="font-bold text-slate-900 dark:text-white mb-1">No notes yet</h3>
+                    <p class="text-sm text-slate-500 dark:text-slate-400 mb-5">Capture quick ideas, lists, or reminders just like Google Keep.</p>
+                    <button onclick="openNoteModal()" class="px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold shadow-sm transition-colors">
+                        + Create Your First Note
+                    </button>
                 </div>
             </section>
 
@@ -342,19 +389,27 @@
         </footer>
 
         <!-- Mobile Bottom Navigation -->
-        <nav class="md:hidden fixed bottom-0 left-0 right-0 z-30 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-t border-slate-200 dark:border-slate-800 px-2 py-2">
-            <div class="grid grid-cols-3 gap-1">
-                <button onclick="switchTab('today')" data-tab="today" class="nav-mobile flex flex-col items-center py-1.5 rounded-xl text-xs font-medium transition-colors">
-                    <svg class="w-5 h-5 mb-0.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4"></path></svg>
-                    Today
+        <nav class="md:hidden fixed bottom-0 left-0 right-0 z-30 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-t border-slate-200 dark:border-slate-800 px-1 py-2">
+            <div class="grid grid-cols-5 gap-1">
+                <button onclick="switchTab('today')" data-tab="today" class="nav-mobile flex flex-col items-center py-1.5 rounded-xl text-[11px] font-medium transition-colors">
+                    <svg class="w-5 h-5 mb-0.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"></path></svg>
+                    Habits
                 </button>
-                <button onclick="switchTab('graphs')" data-tab="graphs" class="nav-mobile flex flex-col items-center py-1.5 rounded-xl text-xs font-medium transition-colors">
+                <button onclick="switchTab('todo')" data-tab="todo" class="nav-mobile flex flex-col items-center py-1.5 rounded-xl text-[11px] font-medium transition-colors">
+                    <svg class="w-5 h-5 mb-0.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4"></path></svg>
+                    To-Do
+                </button>
+                <button onclick="switchTab('notes')" data-tab="notes" class="nav-mobile flex flex-col items-center py-1.5 rounded-xl text-[11px] font-medium transition-colors">
+                    <svg class="w-5 h-5 mb-0.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"></path></svg>
+                    Notes
+                </button>
+                <button onclick="switchTab('graphs')" data-tab="graphs" class="nav-mobile flex flex-col items-center py-1.5 rounded-xl text-[11px] font-medium transition-colors">
                     <svg class="w-5 h-5 mb-0.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"></path></svg>
                     Graphs
                 </button>
-                <button onclick="switchTab('scorecard')" data-tab="scorecard" class="nav-mobile flex flex-col items-center py-1.5 rounded-xl text-xs font-medium transition-colors">
+                <button onclick="switchTab('scorecard')" data-tab="scorecard" class="nav-mobile flex flex-col items-center py-1.5 rounded-xl text-[11px] font-medium transition-colors">
                     <svg class="w-5 h-5 mb-0.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 3v4M3 5h4M6 17v4m-2-2h4m5-16l2.286 6.857L21 12l-5.714 2.143L13 21l-2.286-6.857L5 12l5.714-2.143L13 3z"></path></svg>
-                    Scorecard
+                    Score
                 </button>
             </div>
         </nav>
@@ -405,6 +460,39 @@
                 <div class="pt-2 flex justify-end space-x-2">
                     <button type="button" onclick="closeHabitModal()" class="px-4 py-2 rounded-xl text-sm font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800">Cancel</button>
                     <button type="submit" id="habit-submit-btn" class="px-5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold">Add Habit</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Add / Edit Note Modal (Google Keep style) -->
+    <div id="note-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 backdrop-blur-sm p-4">
+        <div class="bg-white dark:bg-slate-900 w-full max-w-md rounded-2xl shadow-2xl border border-slate-200 dark:border-slate-800 p-6 animate-fade-in">
+            <div class="flex items-center justify-between mb-4">
+                <h3 id="note-modal-title" class="text-lg font-bold text-slate-900 dark:text-white">New Note</h3>
+                <button onclick="closeNoteModal()" class="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"></path></svg>
+                </button>
+            </div>
+            <form onsubmit="submitNote(event)" class="space-y-4">
+                <input type="hidden" id="edit-note-id" value="">
+                <div>
+                    <input type="text" id="note-title" maxlength="80" placeholder="Title" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 border-none text-sm font-semibold focus:ring-2 focus:ring-indigo-500 outline-none">
+                </div>
+                <div>
+                    <textarea id="note-body" rows="5" required placeholder="Take a note..." class="w-full px-3.5 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 border-none text-sm focus:ring-2 focus:ring-indigo-500 outline-none resize-none"></textarea>
+                </div>
+                <div class="flex items-center justify-between">
+                    <div id="note-color-options" class="flex items-center space-x-2"></div>
+                    <label class="inline-flex items-center space-x-1.5 text-xs font-medium text-slate-600 dark:text-slate-300 cursor-pointer">
+                        <input type="checkbox" id="note-pinned" class="rounded text-indigo-600 focus:ring-indigo-500">
+                        <span>Pin note</span>
+                    </label>
+                </div>
+                <input type="hidden" id="note-color" value="default">
+                <div class="pt-2 flex justify-end space-x-2">
+                    <button type="button" onclick="closeNoteModal()" class="px-4 py-2 rounded-xl text-sm font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800">Cancel</button>
+                    <button type="submit" id="note-submit-btn" class="px-5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold">Save Note</button>
                 </div>
             </form>
         </div>
@@ -463,8 +551,16 @@
         let authMode = 'signin';
 
         const COLORS = ['#6366f1', '#10b981', '#f59e0b', '#ec4899', '#06b6d4', '#8b5cf6', '#f43f5e'];
+        const NOTE_STYLES = {
+            default: { swatch: '#e2e8f0', card: 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800' },
+            amber:   { swatch: '#fde68a', card: 'bg-amber-50 dark:bg-amber-950/35 border-amber-200 dark:border-amber-900/60' },
+            emerald: { swatch: '#a7f3d0', card: 'bg-emerald-50 dark:bg-emerald-950/35 border-emerald-200 dark:border-emerald-900/60' },
+            sky:     { swatch: '#bae6fd', card: 'bg-sky-50 dark:bg-sky-950/35 border-sky-200 dark:border-sky-900/60' },
+            violet:  { swatch: '#ddd6fe', card: 'bg-violet-50 dark:bg-violet-950/35 border-violet-200 dark:border-violet-900/60' },
+            rose:    { swatch: '#fecdd3', card: 'bg-rose-50 dark:bg-rose-950/35 border-rose-200 dark:border-rose-900/60' }
+        };
 
-        let data = { habits: [], logs: {}, ratings: {} };
+        let data = { habits: [], logs: {}, ratings: {}, todos: {}, notes: [] };
         let selectedDate = getTodayISO();
         let activeTab = 'today';
         let scoreRange = 'weekly';
@@ -473,20 +569,15 @@
         let habitChartInstance = null;
         let confirmCallback = null;
 
-        /** Auth Mode & Handlers */
+        /** Auth */
         window.setAuthMode = function (mode) {
             authMode = mode;
             const isSignup = mode === 'signup';
             document.getElementById('auth-name-field').classList.toggle('hidden', !isSignup);
             document.getElementById('auth-submit-btn').textContent = isSignup ? 'Create Account' : 'Sign In';
             document.getElementById('auth-error').classList.add('hidden');
-
-            document.getElementById('tab-auth-signin').className = 'py-2 rounded-lg text-sm font-semibold transition-all ' + (
-                !isSignup ? 'bg-white dark:bg-slate-900 text-indigo-600 dark:text-indigo-400 shadow-sm' : 'text-slate-500 dark:text-slate-400'
-            );
-            document.getElementById('tab-auth-signup').className = 'py-2 rounded-lg text-sm font-semibold transition-all ' + (
-                isSignup ? 'bg-white dark:bg-slate-900 text-indigo-600 dark:text-indigo-400 shadow-sm' : 'text-slate-500 dark:text-slate-400'
-            );
+            document.getElementById('tab-auth-signin').className = 'py-2 rounded-lg text-sm font-semibold transition-all ' + (!isSignup ? 'bg-white dark:bg-slate-900 text-indigo-600 dark:text-indigo-400 shadow-sm' : 'text-slate-500 dark:text-slate-400');
+            document.getElementById('tab-auth-signup').className = 'py-2 rounded-lg text-sm font-semibold transition-all ' + (isSignup ? 'bg-white dark:bg-slate-900 text-indigo-600 dark:text-indigo-400 shadow-sm' : 'text-slate-500 dark:text-slate-400');
         };
 
         function showAuthError(msg) {
@@ -552,11 +643,9 @@
             });
         };
 
-        /** Auth State Gate */
         onAuthStateChanged(auth, (user) => {
             currentUser = user;
             document.getElementById('loading-screen').classList.add('hidden');
-
             if (user) {
                 document.getElementById('auth-screen').classList.add('hidden');
                 document.getElementById('app-container').classList.remove('hidden');
@@ -565,14 +654,14 @@
                 subscribeToUserData(user.uid);
             } else {
                 if (unsubscribeDoc) unsubscribeDoc();
-                data = { habits: [], logs: {}, ratings: {} };
+                data = { habits: [], logs: {}, ratings: {}, todos: {}, notes: [] };
                 document.getElementById('app-container').classList.add('hidden');
                 document.getElementById('auth-screen').classList.remove('hidden');
                 document.getElementById('auth-password').value = '';
             }
         });
 
-        /** Date Helpers */
+        /** Helpers */
         function getTodayISO() {
             const d = new Date();
             const tzOffset = d.getTimezoneOffset() * 60000;
@@ -597,7 +686,6 @@
             return dates;
         }
 
-        /** UI Helpers */
         function setSyncStatus(state, label) {
             const dot = document.getElementById('sync-dot');
             const text = document.getElementById('sync-text');
@@ -621,7 +709,7 @@
             }, 2600);
         }
 
-        /** Firestore Persistence */
+        /** Firestore Sync */
         function getUserDocRef(uid) {
             return doc(db, 'users', uid, 'habitlog', 'state');
         }
@@ -637,8 +725,10 @@
                         data.habits = Array.isArray(remote.habits) ? remote.habits : [];
                         data.logs = remote.logs && typeof remote.logs === 'object' ? remote.logs : {};
                         data.ratings = remote.ratings && typeof remote.ratings === 'object' ? remote.ratings : {};
+                        data.todos = remote.todos && typeof remote.todos === 'object' ? remote.todos : {};
+                        data.notes = Array.isArray(remote.notes) ? remote.notes : [];
                     } else {
-                        data = { habits: [], logs: {}, ratings: {} };
+                        data = { habits: [], logs: {}, ratings: {}, todos: {}, notes: [] };
                     }
                     setSyncStatus('synced', 'Synced');
                     renderAll();
@@ -658,6 +748,8 @@
                     habits: data.habits,
                     logs: data.logs,
                     ratings: data.ratings,
+                    todos: data.todos,
+                    notes: data.notes,
                     updatedAt: Date.now()
                 }, { merge: true });
                 setSyncStatus('synced', 'Synced');
@@ -684,26 +776,38 @@
             if (activeTab === 'graphs') renderGraphs();
         };
 
-        /** Tabs & Date */
+        /** Navigation */
+        window.handlePrimaryAction = function () {
+            if (activeTab === 'notes') openNoteModal();
+            else if (activeTab === 'todo') document.getElementById('todo-input').focus();
+            else openHabitModal();
+        };
+
         window.switchTab = function (tab) {
             activeTab = tab;
             document.querySelectorAll('.tab-panel').forEach(p => p.classList.add('hidden'));
             document.getElementById('tab-' + tab).classList.remove('hidden');
-            document.getElementById('date-bar').classList.toggle('hidden', tab !== 'today');
+            document.getElementById('date-bar').classList.toggle('hidden', tab !== 'today' && tab !== 'todo');
+
+            const addLabel = document.getElementById('header-add-label');
+            if (addLabel) addLabel.textContent = tab === 'notes' ? 'New Note' : tab === 'todo' ? 'Add Task' : 'Add Habit';
 
             document.querySelectorAll('.nav-desktop').forEach(b => {
                 const active = b.dataset.tab === tab;
-                b.className = 'nav-desktop px-4 py-1.5 rounded-lg text-sm font-medium transition-all ' + (
+                b.className = 'nav-desktop px-3.5 py-1.5 rounded-lg text-sm font-medium transition-all ' + (
                     active ? 'bg-white dark:bg-slate-900 text-indigo-600 dark:text-indigo-400 shadow-sm' : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
                 );
             });
             document.querySelectorAll('.nav-mobile').forEach(b => {
                 const active = b.dataset.tab === tab;
-                b.className = 'nav-mobile flex flex-col items-center py-1.5 rounded-xl text-xs font-medium transition-colors ' + (
+                b.className = 'nav-mobile flex flex-col items-center py-1.5 rounded-xl text-[11px] font-medium transition-colors ' + (
                     active ? 'text-indigo-600 dark:text-indigo-400 bg-indigo-50 dark:bg-indigo-950/40' : 'text-slate-500 dark:text-slate-400'
                 );
             });
 
+            if (tab === 'today') renderToday();
+            if (tab === 'todo') renderTodos();
+            if (tab === 'notes') renderNotes();
             if (tab === 'graphs') renderGraphs();
             if (tab === 'scorecard') renderScorecard();
         };
@@ -712,6 +816,7 @@
             if (!val) return;
             selectedDate = val;
             renderToday();
+            renderTodos();
         };
         window.shiftDate = function (delta) {
             const d = new Date(selectedDate + 'T00:00:00');
@@ -719,19 +824,23 @@
             const tzOffset = d.getTimezoneOffset() * 60000;
             selectedDate = new Date(d - tzOffset).toISOString().split('T')[0];
             renderToday();
+            renderTodos();
         };
         window.goToday = function () {
             selectedDate = getTodayISO();
             renderToday();
+            renderTodos();
         };
 
-        /** Render */
         function renderAll() {
             renderToday();
+            renderTodos();
+            renderNotes();
             if (activeTab === 'graphs') renderGraphs();
             if (activeTab === 'scorecard') renderScorecard();
         }
 
+        /** Render Today (Habits + Rating) */
         function renderToday() {
             document.getElementById('date-picker').value = selectedDate;
             document.getElementById('date-label').textContent = formatDateLabel(selectedDate);
@@ -808,11 +917,11 @@
         window.debounceSaveNote = function (val) {
             if (!data.ratings[selectedDate]) data.ratings[selectedDate] = {};
             data.ratings[selectedDate].note = val;
-            document.getElementById('rating-saved-status').textContent = 'Saving note...';
+            document.getElementById('rating-saved-status').textContent = 'Saving...';
             clearTimeout(noteSaveTimer);
             noteSaveTimer = setTimeout(() => {
                 saveToCloud();
-                document.getElementById('rating-saved-status').textContent = 'Note saved';
+                document.getElementById('rating-saved-status').textContent = 'Saved';
                 document.getElementById('clear-rating-btn').classList.remove('hidden');
             }, 600);
         };
@@ -821,6 +930,181 @@
             delete data.ratings[selectedDate];
             renderToday();
             saveToCloud();
+        };
+
+        /** DAILY TO-DO LIST */
+        function renderTodos() {
+            const list = document.getElementById('todo-list');
+            const empty = document.getElementById('empty-todos');
+            const badge = document.getElementById('todo-progress-badge');
+            const dayTodos = Array.isArray(data.todos[selectedDate]) ? data.todos[selectedDate] : [];
+
+            const doneCount = dayTodos.filter(t => t.done).length;
+            badge.textContent = `${doneCount} / ${dayTodos.length} done`;
+
+            if (dayTodos.length === 0) {
+                list.innerHTML = '';
+                empty.classList.remove('hidden');
+                return;
+            }
+            empty.classList.add('hidden');
+            list.innerHTML = dayTodos.map(t => `
+                <div class="flex items-center justify-between gap-3 px-3.5 py-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/70 dark:border-slate-700/60">
+                    <button onclick="toggleTodo('${t.id}')" class="flex items-center space-x-3 flex-1 text-left min-w-0">
+                        <span class="w-5 h-5 rounded-md border-2 flex items-center justify-center shrink-0 transition-all ${t.done ? 'bg-indigo-600 border-indigo-600 text-white' : 'border-slate-300 dark:border-slate-500'}">
+                            ${t.done ? '<svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="3" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"></path></svg>' : ''}
+                        </span>
+                        <span class="text-sm truncate ${t.done ? 'line-through text-slate-400' : 'text-slate-800 dark:text-slate-100 font-medium'}">${escapeHtml(t.text)}</span>
+                    </button>
+                    <button onclick="deleteTodo('${t.id}')" title="Delete task" class="p-1.5 rounded-lg text-slate-400 hover:text-rose-500 hover:bg-slate-200/60 dark:hover:bg-slate-700">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"></path></svg>
+                    </button>
+                </div>
+            `).join('');
+        }
+
+        window.addTodo = function (e) {
+            e.preventDefault();
+            const input = document.getElementById('todo-input');
+            const text = input.value.trim();
+            if (!text) return;
+            if (!Array.isArray(data.todos[selectedDate])) data.todos[selectedDate] = [];
+            data.todos[selectedDate].push({ id: 't_' + Date.now(), text, done: false });
+            input.value = '';
+            renderTodos();
+            saveToCloud();
+        };
+
+        window.toggleTodo = function (id) {
+            const arr = data.todos[selectedDate];
+            if (!Array.isArray(arr)) return;
+            const item = arr.find(t => t.id === id);
+            if (item) item.done = !item.done;
+            renderTodos();
+            saveToCloud();
+        };
+
+        window.deleteTodo = function (id) {
+            if (!Array.isArray(data.todos[selectedDate])) return;
+            data.todos[selectedDate] = data.todos[selectedDate].filter(t => t.id !== id);
+            renderTodos();
+            saveToCloud();
+        };
+
+        /** GOOGLE KEEP-STYLE NOTES */
+        function renderNoteColorOptions(selected) {
+            document.getElementById('note-color').value = selected;
+            document.getElementById('note-color-options').innerHTML = Object.keys(NOTE_STYLES).map(key => `
+                <button type="button" onclick="selectNoteColor('${key}')" class="w-6 h-6 rounded-full border border-slate-300 dark:border-slate-600 transition-transform ${key === selected ? 'ring-2 ring-offset-2 ring-indigo-500 dark:ring-offset-slate-900 scale-110' : ''}" style="background-color:${NOTE_STYLES[key].swatch};" title="${key}"></button>
+            `).join('');
+        }
+        window.selectNoteColor = renderNoteColorOptions;
+
+        window.openNoteModal = function (editId = '') {
+            document.getElementById('edit-note-id').value = editId;
+            if (editId) {
+                const n = data.notes.find(x => x.id === editId);
+                if (!n) return;
+                document.getElementById('note-modal-title').textContent = 'Edit Note';
+                document.getElementById('note-submit-btn').textContent = 'Save Changes';
+                document.getElementById('note-title').value = n.title || '';
+                document.getElementById('note-body').value = n.body || '';
+                document.getElementById('note-pinned').checked = !!n.pinned;
+                renderNoteColorOptions(n.color || 'default');
+            } else {
+                document.getElementById('note-modal-title').textContent = 'New Note';
+                document.getElementById('note-submit-btn').textContent = 'Save Note';
+                document.getElementById('note-title').value = '';
+                document.getElementById('note-body').value = '';
+                document.getElementById('note-pinned').checked = false;
+                renderNoteColorOptions('default');
+            }
+            const m = document.getElementById('note-modal');
+            m.classList.remove('hidden');
+            m.classList.add('flex');
+        };
+        window.closeNoteModal = function () {
+            const m = document.getElementById('note-modal');
+            m.classList.add('hidden');
+            m.classList.remove('flex');
+        };
+
+        window.submitNote = function (e) {
+            e.preventDefault();
+            const editId = document.getElementById('edit-note-id').value;
+            const title = document.getElementById('note-title').value.trim();
+            const body = document.getElementById('note-body').value.trim();
+            const color = document.getElementById('note-color').value || 'default';
+            const pinned = document.getElementById('note-pinned').checked;
+            if (!body) return;
+
+            if (editId) {
+                const idx = data.notes.findIndex(x => x.id === editId);
+                if (idx !== -1) data.notes[idx] = { ...data.notes[idx], title, body, color, pinned, updatedAt: Date.now() };
+                showToast('Note updated');
+            } else {
+                data.notes.unshift({ id: 'n_' + Date.now(), title, body, color, pinned, updatedAt: Date.now() });
+                showToast('Note saved');
+            }
+            closeNoteModal();
+            renderNotes();
+            saveToCloud();
+        };
+
+        window.togglePinNote = function (id) {
+            const n = data.notes.find(x => x.id === id);
+            if (!n) return;
+            n.pinned = !n.pinned;
+            renderNotes();
+            saveToCloud();
+        };
+
+        window.confirmDeleteNote = function (id) {
+            openConfirmModal('Delete Note', 'Delete this note permanently?', 'Delete', () => {
+                data.notes = data.notes.filter(x => x.id !== id);
+                renderNotes();
+                saveToCloud();
+                showToast('Note deleted');
+            });
+        };
+
+        window.renderNotes = function () {
+            const grid = document.getElementById('notes-grid');
+            const empty = document.getElementById('empty-notes');
+            const q = (document.getElementById('notes-search')?.value || '').trim().toLowerCase();
+
+            let filtered = data.notes.filter(n => !q || (n.title || '').toLowerCase().includes(q) || (n.body || '').toLowerCase().includes(q));
+            filtered.sort((a, b) => (b.pinned ? 1 : 0) - (a.pinned ? 1 : 0) || (b.updatedAt || 0) - (a.updatedAt || 0));
+
+            if (filtered.length === 0) {
+                grid.innerHTML = '';
+                empty.classList.remove('hidden');
+                return;
+            }
+            empty.classList.add('hidden');
+            grid.innerHTML = filtered.map(n => {
+                const style = (NOTE_STYLES[n.color] || NOTE_STYLES.default).card;
+                return `
+                    <div class="rounded-2xl border p-4 shadow-sm flex flex-col justify-between transition-all hover:shadow-md ${style}">
+                        <div onclick="openNoteModal('${n.id}')" class="cursor-pointer">
+                            <div class="flex items-start justify-between gap-2 mb-1.5">
+                                <h3 class="font-bold text-sm text-slate-900 dark:text-white leading-snug">${escapeHtml(n.title || 'Untitled')}</h3>
+                                ${n.pinned ? '<span class="text-xs px-2 py-0.5 rounded-full bg-indigo-600 text-white font-semibold shrink-0">Pinned</span>' : ''}
+                            </div>
+                            <p class="text-sm text-slate-700 dark:text-slate-300 whitespace-pre-wrap break-words">${escapeHtml(n.body)}</p>
+                        </div>
+                        <div class="flex items-center justify-between pt-3 mt-3 border-t border-black/5 dark:border-white/10">
+                            <span class="text-[11px] text-slate-400">${n.updatedAt ? new Date(n.updatedAt).toLocaleDateString() : ''}</span>
+                            <div class="flex items-center space-x-1">
+                                <button onclick="togglePinNote('${n.id}')" title="${n.pinned ? 'Unpin' : 'Pin'}" class="p-1.5 rounded-lg text-slate-500 hover:bg-black/5 dark:hover:bg-white/10 text-xs font-medium">${n.pinned ? 'Unpin' : 'Pin'}</button>
+                                <button onclick="confirmDeleteNote('${n.id}')" title="Delete" class="p-1.5 rounded-lg text-rose-500 hover:bg-rose-500/10">
+                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path></svg>
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                `;
+            }).join('');
         };
 
         /** Habit Modal */
@@ -919,8 +1203,8 @@
         };
 
         window.openClearModal = function () {
-            openConfirmModal('Reset All Data', 'This will delete all habits, logs, and ratings.', 'Reset Everything', () => {
-                data = { habits: [], logs: {}, ratings: {} };
+            openConfirmModal('Reset All Data', 'This will delete all habits, to-dos, notes, logs, and ratings.', 'Reset Everything', () => {
+                data = { habits: [], logs: {}, ratings: {}, todos: {}, notes: [] };
                 renderAll();
                 saveToCloud();
                 showToast('All data cleared');
