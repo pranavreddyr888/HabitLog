@@ -42,262 +42,328 @@
         .dark input[type=date]::-webkit-calendar-picker-indicator { filter: invert(0.8); }
     </style>
 </head>
-<body class="bg-slate-50 text-slate-800 dark:bg-slate-950 dark:text-slate-100 min-h-screen flex flex-col transition-colors duration-200 pb-20 md:pb-8">
+<body class="bg-slate-50 text-slate-800 dark:bg-slate-950 dark:text-slate-100 min-h-screen flex flex-col transition-colors duration-200">
 
-    <!-- Header -->
-    <header class="sticky top-0 z-30 bg-white/85 dark:bg-slate-900/85 backdrop-blur-md border-b border-slate-200 dark:border-slate-800">
-        <div class="max-w-5xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-2">
-            <!-- Logo -->
-            <div class="flex items-center space-x-2.5 shrink-0">
-                <div class="w-9 h-9 rounded-xl bg-indigo-600 flex items-center justify-center text-white shadow-sm">
-                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+    <!-- LOADING SCREEN (shown briefly while checking auth state) -->
+    <div id="loading-screen" class="fixed inset-0 z-50 bg-slate-50 dark:bg-slate-950 flex flex-col items-center justify-center">
+        <div class="w-12 h-12 rounded-2xl bg-indigo-600 flex items-center justify-center text-white shadow-md mb-4 animate-pulse">
+            <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"></path>
+            </svg>
+        </div>
+        <p class="text-sm font-medium text-slate-500 dark:text-slate-400">Loading HabitLog...</p>
+    </div>
+
+    <!-- AUTH SCREEN (Shown when signed out — blocks access to habits) -->
+    <div id="auth-screen" class="hidden min-h-screen flex flex-col items-center justify-center px-4 py-10">
+        <div class="w-full max-w-md bg-white dark:bg-slate-900 rounded-3xl shadow-xl border border-slate-200 dark:border-slate-800 p-7 sm:p-8 animate-fade-in">
+            <!-- Brand Header -->
+            <div class="flex flex-col items-center text-center mb-6">
+                <div class="w-12 h-12 rounded-2xl bg-indigo-600 flex items-center justify-center text-white shadow-md mb-3">
+                    <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"></path>
                     </svg>
                 </div>
-                <span class="font-bold text-lg tracking-tight">HabitLog</span>
+                <h1 class="text-2xl font-extrabold tracking-tight text-slate-900 dark:text-white">HabitLog</h1>
+                <p class="text-sm text-slate-500 dark:text-slate-400 mt-1">Sign in or create an account to start tracking your habits.</p>
             </div>
 
-            <!-- Desktop Tabs -->
-            <nav class="hidden md:flex items-center space-x-1 bg-slate-100 dark:bg-slate-800 p-1 rounded-xl">
-                <button onclick="switchTab('today')" data-tab="today" class="nav-desktop px-4 py-1.5 rounded-lg text-sm font-medium transition-all">Today</button>
-                <button onclick="switchTab('graphs')" data-tab="graphs" class="nav-desktop px-4 py-1.5 rounded-lg text-sm font-medium transition-all">Graphs</button>
-                <button onclick="switchTab('scorecard')" data-tab="scorecard" class="nav-desktop px-4 py-1.5 rounded-lg text-sm font-medium transition-all">Scorecard</button>
-            </nav>
+            <!-- Mode Toggle: Sign In / Create Account -->
+            <div class="grid grid-cols-2 gap-1 bg-slate-100 dark:bg-slate-800 p-1 rounded-xl mb-5">
+                <button type="button" id="tab-auth-signin" onclick="setAuthMode('signin')" class="py-2 rounded-lg text-sm font-semibold transition-all bg-white dark:bg-slate-900 text-indigo-600 dark:text-indigo-400 shadow-sm">Sign In</button>
+                <button type="button" id="tab-auth-signup" onclick="setAuthMode('signup')" class="py-2 rounded-lg text-sm font-semibold transition-all text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white">Create Account</button>
+            </div>
 
-            <!-- Actions & Cloud Auth -->
-            <div class="flex items-center space-x-2">
-                <!-- Sync Status Badge -->
-                <div id="sync-status" class="hidden sm:inline-flex items-center space-x-1.5 px-2.5 py-1 rounded-full text-xs font-medium bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400">
-                    <span id="sync-dot" class="w-2 h-2 rounded-full bg-slate-400"></span>
-                    <span id="sync-text">Connecting...</span>
+            <!-- Error Alert -->
+            <div id="auth-error" class="hidden mb-4 px-3.5 py-2.5 rounded-xl bg-rose-50 dark:bg-rose-950/50 border border-rose-200 dark:border-rose-900 text-xs font-medium text-rose-600 dark:text-rose-400"></div>
+
+            <!-- Email / Password Form -->
+            <form onsubmit="submitAuthForm(event)" class="space-y-4">
+                <div id="auth-name-field" class="hidden">
+                    <label class="block text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1.5">Full Name</label>
+                    <input type="text" id="auth-name" placeholder="e.g., Pranav R Reddy" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 border-none text-sm focus:ring-2 focus:ring-indigo-500 outline-none">
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1.5">Email Address</label>
+                    <input type="email" id="auth-email" required placeholder="you@example.com" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 border-none text-sm focus:ring-2 focus:ring-indigo-500 outline-none">
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1.5">Password</label>
+                    <input type="password" id="auth-password" required minlength="6" placeholder="At least 6 characters" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 border-none text-sm focus:ring-2 focus:ring-indigo-500 outline-none">
+                </div>
+                <button type="submit" id="auth-submit-btn" class="w-full py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold shadow-sm transition-colors">
+                    Sign In
+                </button>
+            </form>
+
+            <!-- Divider -->
+            <div class="flex items-center my-5">
+                <div class="flex-1 border-t border-slate-200 dark:border-slate-800"></div>
+                <span class="px-3 text-xs font-medium text-slate-400">or</span>
+                <div class="flex-1 border-t border-slate-200 dark:border-slate-800"></div>
+            </div>
+
+            <!-- Google Sign-In Button -->
+            <button type="button" onclick="signInWithGoogle()" class="w-full py-2.5 px-4 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-sm font-semibold flex items-center justify-center space-x-2.5 transition-colors">
+                <svg class="w-4 h-4" viewBox="0 0 24 24" fill="currentColor">
+                    <path d="M12.545,10.239v3.821h5.445c-0.712,2.315-2.647,3.972-5.445,3.972c-3.332,0-6.033-2.701-6.033-6.032s2.701-6.032,6.033-6.032c1.498,0,2.866,0.549,3.921,1.453l2.814-2.814C17.503,2.988,15.139,2,12.545,2C7.021,2,2.543,6.477,2.543,12s4.478,10,10.002,10c8.396,0,10.249-7.85,9.426-11.748L12.545,10.239z"/>
+                </svg>
+                <span>Continue with Google</span>
+            </button>
+        </div>
+
+        <p class="mt-6 text-xs text-slate-400 dark:text-slate-500">
+            HabitLog made by <span class="font-semibold text-slate-500 dark:text-slate-400">Pranav R Reddy</span>
+        </p>
+    </div>
+
+    <!-- MAIN APP CONTAINER (Only visible when signed in) -->
+    <div id="app-container" class="hidden min-h-screen flex flex-col pb-20 md:pb-8">
+
+        <!-- Header -->
+        <header class="sticky top-0 z-30 bg-white/85 dark:bg-slate-900/85 backdrop-blur-md border-b border-slate-200 dark:border-slate-800">
+            <div class="max-w-5xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-2">
+                <!-- Logo -->
+                <div class="flex items-center space-x-2.5 shrink-0">
+                    <div class="w-9 h-9 rounded-xl bg-indigo-600 flex items-center justify-center text-white shadow-sm">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"></path>
+                        </svg>
+                    </div>
+                    <span class="font-bold text-lg tracking-tight">HabitLog</span>
                 </div>
 
-                <!-- Google Sign-In / User Button -->
-                <button id="auth-btn" onclick="handleAuthClick()" class="inline-flex items-center space-x-1.5 px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-xs font-semibold text-slate-700 dark:text-slate-200 transition-colors">
-                    <svg class="w-4 h-4" viewBox="0 0 24 24" fill="currentColor">
-                        <path d="M12.545,10.239v3.821h5.445c-0.712,2.315-2.647,3.972-5.445,3.972c-3.332,0-6.033-2.701-6.033-6.032s2.701-6.032,6.033-6.032c1.498,0,2.866,0.549,3.921,1.453l2.814-2.814C17.503,2.988,15.139,2,12.545,2C7.021,2,2.543,6.477,2.543,12s4.478,10,10.002,10c8.396,0,10.249-7.85,9.426-11.748L12.545,10.239z"/>
-                    </svg>
-                    <span id="auth-btn-text" class="hidden sm:inline">Sign In</span>
-                </button>
+                <!-- Desktop Tabs -->
+                <nav class="hidden md:flex items-center space-x-1 bg-slate-100 dark:bg-slate-800 p-1 rounded-xl">
+                    <button onclick="switchTab('today')" data-tab="today" class="nav-desktop px-4 py-1.5 rounded-lg text-sm font-medium transition-all">Today</button>
+                    <button onclick="switchTab('graphs')" data-tab="graphs" class="nav-desktop px-4 py-1.5 rounded-lg text-sm font-medium transition-all">Graphs</button>
+                    <button onclick="switchTab('scorecard')" data-tab="scorecard" class="nav-desktop px-4 py-1.5 rounded-lg text-sm font-medium transition-all">Scorecard</button>
+                </nav>
 
-                <button onclick="openHabitModal()" class="inline-flex items-center px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-medium shadow-sm transition-colors">
-                    <svg class="w-4 h-4 sm:mr-1.5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"></path></svg>
-                    <span class="hidden sm:inline">Add Habit</span>
-                </button>
+                <!-- Actions & Sign Out -->
+                <div class="flex items-center space-x-2">
+                    <div id="sync-status" class="hidden sm:inline-flex items-center space-x-1.5 px-2.5 py-1 rounded-full text-xs font-medium bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400">
+                        <span id="sync-dot" class="w-2 h-2 rounded-full bg-emerald-500"></span>
+                        <span id="sync-text">Synced</span>
+                    </div>
 
-                <button onclick="toggleTheme()" title="Toggle Theme" class="p-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700 transition-colors">
-                    <svg id="icon-sun" class="w-5 h-5 hidden" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z"></path></svg>
-                    <svg id="icon-moon" class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z"></path></svg>
+                    <button onclick="handleSignOutClick()" class="inline-flex items-center space-x-1.5 px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-xs font-semibold text-slate-700 dark:text-slate-200 transition-colors">
+                        <span id="user-btn-label" class="hidden sm:inline">Sign Out</span>
+                        <svg class="w-4 h-4 sm:hidden" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1"></path></svg>
+                    </button>
+
+                    <button onclick="openHabitModal()" class="inline-flex items-center px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-medium shadow-sm transition-colors">
+                        <svg class="w-4 h-4 sm:mr-1.5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"></path></svg>
+                        <span class="hidden sm:inline">Add Habit</span>
+                    </button>
+
+                    <button onclick="toggleTheme()" title="Toggle Theme" class="p-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700 transition-colors">
+                        <svg id="icon-sun" class="w-5 h-5 hidden" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z"></path></svg>
+                        <svg id="icon-moon" class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z"></path></svg>
+                    </button>
+                </div>
+            </div>
+        </header>
+
+        <!-- Main Container -->
+        <main class="flex-1 max-w-5xl w-full mx-auto px-4 sm:px-6 py-6">
+
+            <!-- User Account Banner -->
+            <div class="mb-4 bg-indigo-50 dark:bg-indigo-950/40 border border-indigo-200 dark:border-indigo-900/50 rounded-2xl px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs">
+                <div class="flex items-center space-x-2 min-w-0">
+                    <span class="w-2 h-2 rounded-full bg-emerald-500 shrink-0"></span>
+                    <span class="text-slate-600 dark:text-slate-300 truncate">Account: <strong id="user-email-display" class="font-semibold text-indigo-700 dark:text-indigo-300"></strong></span>
+                </div>
+                <span class="font-semibold text-indigo-600 dark:text-indigo-400">Cloud Sync Active</span>
+            </div>
+
+            <!-- Date Navigation Bar (visible on Today tab) -->
+            <div id="date-bar" class="bg-white dark:bg-slate-900 rounded-2xl p-3.5 mb-5 border border-slate-200 dark:border-slate-800 shadow-sm flex flex-wrap items-center justify-between gap-3">
+                <div class="flex items-center space-x-2">
+                    <button onclick="shiftDate(-1)" class="p-2 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 transition-colors" aria-label="Previous day">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7"></path></svg>
+                    </button>
+                    <input type="date" id="date-picker" onchange="setDate(this.value)" class="px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 border-none text-sm font-semibold focus:ring-2 focus:ring-indigo-500 outline-none">
+                    <button onclick="shiftDate(1)" class="p-2 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 transition-colors" aria-label="Next day">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"></path></svg>
+                    </button>
+                    <button onclick="goToday()" class="px-3 py-1.5 rounded-xl text-xs font-semibold bg-indigo-50 text-indigo-600 dark:bg-indigo-900/30 dark:text-indigo-400 hover:bg-indigo-100 dark:hover:bg-indigo-900/50 transition-colors">
+                        Today
+                    </button>
+                </div>
+                <span id="date-label" class="text-sm font-medium text-slate-500 dark:text-slate-400">Today</span>
+            </div>
+
+            <!-- TAB: TODAY -->
+            <section id="tab-today" class="tab-panel animate-fade-in">
+                <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                    <!-- Left: Habit Checklist -->
+                    <div class="lg:col-span-2 space-y-3">
+                        <div class="flex items-center justify-between px-1">
+                            <h2 class="text-base font-bold text-slate-900 dark:text-white">Daily Habits</h2>
+                            <span id="today-progress-badge" class="text-xs font-semibold text-slate-500 dark:text-slate-400">0 / 0 done</span>
+                        </div>
+
+                        <div id="habit-list" class="space-y-2.5"></div>
+
+                        <!-- Clean Empty State -->
+                        <div id="empty-habits" class="hidden bg-white dark:bg-slate-900 rounded-2xl border border-dashed border-slate-300 dark:border-slate-700 p-10 text-center">
+                            <div class="w-12 h-12 mx-auto mb-3 rounded-2xl bg-indigo-50 dark:bg-indigo-900/30 text-indigo-600 dark:text-indigo-400 flex items-center justify-center">
+                                <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"></path></svg>
+                            </div>
+                            <h3 class="font-bold text-slate-900 dark:text-white mb-1">No habits yet</h3>
+                            <p class="text-sm text-slate-500 dark:text-slate-400 mb-5">Start simple. Add your first habit and tick it off each day.</p>
+                            <button onclick="openHabitModal()" class="px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold shadow-sm transition-colors">
+                                + Add Your First Habit
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Right: Manual Overall Day Rating -->
+                    <div class="lg:col-span-1">
+                        <div class="bg-white dark:bg-slate-900 rounded-2xl p-5 border border-slate-200 dark:border-slate-800 shadow-sm lg:sticky lg:top-24">
+                            <div class="flex items-center justify-between mb-3">
+                                <div>
+                                    <h2 class="text-base font-bold text-slate-900 dark:text-white">Day Rating</h2>
+                                    <p class="text-xs text-slate-500 dark:text-slate-400">Rate how your day went</p>
+                                </div>
+                                <div class="text-right">
+                                    <span id="rating-display" class="text-2xl font-extrabold text-indigo-600 dark:text-indigo-400">–</span>
+                                    <span class="text-xs font-semibold text-slate-400">/10</span>
+                                </div>
+                            </div>
+
+                            <div id="rating-buttons" class="grid grid-cols-5 gap-2 mb-4"></div>
+
+                            <div class="mb-3">
+                                <label for="day-note" class="block text-xs font-semibold text-slate-500 dark:text-slate-400 mb-1.5">Quick note (optional)</label>
+                                <textarea id="day-note" rows="3" oninput="debounceSaveNote(this.value)" placeholder="What went well or could be better?" class="w-full px-3 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 border-none text-sm focus:ring-2 focus:ring-indigo-500 outline-none resize-none"></textarea>
+                            </div>
+
+                            <div class="flex items-center justify-between">
+                                <span id="rating-saved-status" class="text-xs text-slate-400">Tap a number to rate</span>
+                                <button onclick="clearDayRating()" id="clear-rating-btn" class="hidden text-xs font-medium text-rose-500 hover:underline">Clear</button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- TAB: GRAPHS -->
+            <section id="tab-graphs" class="tab-panel hidden animate-fade-in space-y-6">
+                <div class="bg-white dark:bg-slate-900 rounded-2xl p-5 sm:p-6 border border-slate-200 dark:border-slate-800 shadow-sm">
+                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-5">
+                        <div>
+                            <h2 class="text-base sm:text-lg font-bold text-slate-900 dark:text-white">Overall Day Rating Graph</h2>
+                            <p class="text-xs text-slate-500 dark:text-slate-400">Your manual self-rated score (1–10) over time</p>
+                        </div>
+                        <div class="inline-flex bg-slate-100 dark:bg-slate-800 p-1 rounded-xl self-start">
+                            <button onclick="setScoreRange('weekly')" id="btn-score-weekly" class="px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-all">Weekly</button>
+                            <button onclick="setScoreRange('monthly')" id="btn-score-monthly" class="px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-all">Monthly</button>
+                        </div>
+                    </div>
+                    <div class="relative h-64 w-full">
+                        <canvas id="scoreChart"></canvas>
+                    </div>
+                </div>
+
+                <div class="bg-white dark:bg-slate-900 rounded-2xl p-5 sm:p-6 border border-slate-200 dark:border-slate-800 shadow-sm">
+                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-5">
+                        <div>
+                            <h2 class="text-base sm:text-lg font-bold text-slate-900 dark:text-white">Individual Habit Consistency</h2>
+                            <p class="text-xs text-slate-500 dark:text-slate-400">Track completion for each habit</p>
+                        </div>
+                        <div class="flex flex-wrap items-center gap-2">
+                            <select id="habit-select" onchange="renderHabitChart()" class="px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 border-none text-sm font-medium focus:ring-2 focus:ring-indigo-500 outline-none"></select>
+                            <div class="inline-flex bg-slate-100 dark:bg-slate-800 p-1 rounded-xl">
+                                <button onclick="setHabitRange('weekly')" id="btn-habit-weekly" class="px-3 py-1.5 rounded-lg text-xs font-semibold transition-all">Weekly</button>
+                                <button onclick="setHabitRange('monthly')" id="btn-habit-monthly" class="px-3 py-1.5 rounded-lg text-xs font-semibold transition-all">Monthly</button>
+                            </div>
+                        </div>
+                    </div>
+                    <div id="habit-graph-empty" class="hidden py-12 text-center text-sm text-slate-400">
+                        Add a habit to see its weekly and monthly graph.
+                    </div>
+                    <div id="habit-graph-wrap" class="relative h-60 w-full">
+                        <canvas id="habitChart"></canvas>
+                    </div>
+                </div>
+            </section>
+
+            <!-- TAB: SCORECARD -->
+            <section id="tab-scorecard" class="tab-panel hidden animate-fade-in space-y-6">
+                <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+                    <div class="bg-white dark:bg-slate-900 rounded-2xl p-4 sm:p-5 border border-slate-200 dark:border-slate-800 shadow-sm">
+                        <span class="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1">Total Completed</span>
+                        <span id="sc-total-done" class="text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-white">0</span>
+                    </div>
+                    <div class="bg-white dark:bg-slate-900 rounded-2xl p-4 sm:p-5 border border-slate-200 dark:border-slate-800 shadow-sm">
+                        <span class="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1">30-Day Rate</span>
+                        <span id="sc-rate" class="text-2xl sm:text-3xl font-extrabold text-indigo-600 dark:text-indigo-400">0%</span>
+                    </div>
+                    <div class="bg-white dark:bg-slate-900 rounded-2xl p-4 sm:p-5 border border-slate-200 dark:border-slate-800 shadow-sm">
+                        <span class="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1">Avg Day Rating</span>
+                        <span id="sc-avg-rating" class="text-2xl sm:text-3xl font-extrabold text-emerald-600 dark:text-emerald-400">–</span>
+                    </div>
+                    <div class="bg-white dark:bg-slate-900 rounded-2xl p-4 sm:p-5 border border-slate-200 dark:border-slate-800 shadow-sm">
+                        <span class="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1">Best Streak</span>
+                        <span id="sc-best-streak" class="text-2xl sm:text-3xl font-extrabold text-amber-500">0d</span>
+                    </div>
+                </div>
+
+                <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden">
+                    <div class="px-5 py-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
+                        <h3 class="font-bold text-slate-900 dark:text-white">Habit Breakdown</h3>
+                        <button onclick="openClearModal()" class="text-xs font-semibold text-rose-500 hover:underline">Reset All Data</button>
+                    </div>
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-left border-collapse">
+                            <thead>
+                                <tr class="bg-slate-50 dark:bg-slate-800/50 text-slate-500 dark:text-slate-400 text-xs uppercase tracking-wider">
+                                    <th class="py-3 px-5 font-semibold">Habit</th>
+                                    <th class="py-3 px-4 font-semibold text-center">Current Streak</th>
+                                    <th class="py-3 px-4 font-semibold text-center">Best Streak</th>
+                                    <th class="py-3 px-4 font-semibold text-center">30D Rate</th>
+                                    <th class="py-3 px-5 font-semibold text-right">Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody id="scorecard-body" class="divide-y divide-slate-100 dark:divide-slate-800 text-sm"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
+        </main>
+
+        <!-- Footer -->
+        <footer class="max-w-5xl w-full mx-auto px-4 sm:px-6 pt-2 pb-6 md:pb-8 text-center">
+            <p class="text-xs text-slate-400 dark:text-slate-500">
+                HabitLog made by <span class="font-semibold text-slate-500 dark:text-slate-400">Pranav R Reddy</span>
+            </p>
+        </footer>
+
+        <!-- Mobile Bottom Navigation -->
+        <nav class="md:hidden fixed bottom-0 left-0 right-0 z-30 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-t border-slate-200 dark:border-slate-800 px-2 py-2">
+            <div class="grid grid-cols-3 gap-1">
+                <button onclick="switchTab('today')" data-tab="today" class="nav-mobile flex flex-col items-center py-1.5 rounded-xl text-xs font-medium transition-colors">
+                    <svg class="w-5 h-5 mb-0.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4"></path></svg>
+                    Today
+                </button>
+                <button onclick="switchTab('graphs')" data-tab="graphs" class="nav-mobile flex flex-col items-center py-1.5 rounded-xl text-xs font-medium transition-colors">
+                    <svg class="w-5 h-5 mb-0.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"></path></svg>
+                    Graphs
+                </button>
+                <button onclick="switchTab('scorecard')" data-tab="scorecard" class="nav-mobile flex flex-col items-center py-1.5 rounded-xl text-xs font-medium transition-colors">
+                    <svg class="w-5 h-5 mb-0.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 3v4M3 5h4M6 17v4m-2-2h4m5-16l2.286 6.857L21 12l-5.714 2.143L13 21l-2.286-6.857L5 12l5.714-2.143L13 3z"></path></svg>
+                    Scorecard
                 </button>
             </div>
-        </div>
-    </header>
+        </nav>
+    </div>
 
     <!-- Toast Notification -->
     <div id="toast" class="fixed bottom-24 md:bottom-6 right-6 z-50 hidden items-center space-x-2 px-4 py-2.5 rounded-xl bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900 text-sm font-medium shadow-lg animate-fade-in">
         <span id="toast-msg"></span>
     </div>
-
-    <!-- Main Container -->
-    <main class="flex-1 max-w-5xl w-full mx-auto px-4 sm:px-6 py-6">
-
-        <!-- User Account Banner -->
-        <div id="account-banner" class="hidden mb-4 bg-indigo-50 dark:bg-indigo-950/40 border border-indigo-200 dark:border-indigo-900/50 rounded-2xl px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs">
-            <div class="flex items-center space-x-2 min-w-0">
-                <span class="w-2 h-2 rounded-full bg-emerald-500 shrink-0"></span>
-                <span class="text-slate-600 dark:text-slate-300 truncate">Cloud ID: <strong id="user-id-display" class="font-mono text-indigo-700 dark:text-indigo-300"></strong></span>
-            </div>
-            <span id="account-type-badge" class="font-semibold text-indigo-600 dark:text-indigo-400">Cloud Sync Active</span>
-        </div>
-
-        <!-- Date Navigation Bar (visible on Today tab) -->
-        <div id="date-bar" class="bg-white dark:bg-slate-900 rounded-2xl p-3.5 mb-5 border border-slate-200 dark:border-slate-800 shadow-sm flex flex-wrap items-center justify-between gap-3">
-            <div class="flex items-center space-x-2">
-                <button onclick="shiftDate(-1)" class="p-2 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 transition-colors" aria-label="Previous day">
-                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7"></path></svg>
-                </button>
-                <input type="date" id="date-picker" onchange="setDate(this.value)" class="px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 border-none text-sm font-semibold focus:ring-2 focus:ring-indigo-500 outline-none">
-                <button onclick="shiftDate(1)" class="p-2 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 transition-colors" aria-label="Next day">
-                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"></path></svg>
-                </button>
-                <button onclick="goToday()" class="px-3 py-1.5 rounded-xl text-xs font-semibold bg-indigo-50 text-indigo-600 dark:bg-indigo-900/30 dark:text-indigo-400 hover:bg-indigo-100 dark:hover:bg-indigo-900/50 transition-colors">
-                    Today
-                </button>
-            </div>
-            <span id="date-label" class="text-sm font-medium text-slate-500 dark:text-slate-400">Today</span>
-        </div>
-
-        <!-- TAB: TODAY -->
-        <section id="tab-today" class="tab-panel animate-fade-in">
-            <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
-                <!-- Left: Habit Checklist -->
-                <div class="lg:col-span-2 space-y-3">
-                    <div class="flex items-center justify-between px-1">
-                        <h2 class="text-base font-bold text-slate-900 dark:text-white">Daily Habits</h2>
-                        <span id="today-progress-badge" class="text-xs font-semibold text-slate-500 dark:text-slate-400">0 / 0 done</span>
-                    </div>
-
-                    <div id="habit-list" class="space-y-2.5"></div>
-
-                    <!-- Clean Empty State -->
-                    <div id="empty-habits" class="hidden bg-white dark:bg-slate-900 rounded-2xl border border-dashed border-slate-300 dark:border-slate-700 p-10 text-center">
-                        <div class="w-12 h-12 mx-auto mb-3 rounded-2xl bg-indigo-50 dark:bg-indigo-900/30 text-indigo-600 dark:text-indigo-400 flex items-center justify-center">
-                            <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"></path></svg>
-                        </div>
-                        <h3 class="font-bold text-slate-900 dark:text-white mb-1">No habits yet</h3>
-                        <p class="text-sm text-slate-500 dark:text-slate-400 mb-5">Start simple. Add your first habit and tick it off each day.</p>
-                        <button onclick="openHabitModal()" class="px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold shadow-sm transition-colors">
-                            + Add Your First Habit
-                        </button>
-                    </div>
-                </div>
-
-                <!-- Right: Manual Overall Day Rating -->
-                <div class="lg:col-span-1">
-                    <div class="bg-white dark:bg-slate-900 rounded-2xl p-5 border border-slate-200 dark:border-slate-800 shadow-sm lg:sticky lg:top-24">
-                        <div class="flex items-center justify-between mb-3">
-                            <div>
-                                <h2 class="text-base font-bold text-slate-900 dark:text-white">Day Rating</h2>
-                                <p class="text-xs text-slate-500 dark:text-slate-400">Rate how your day went</p>
-                            </div>
-                            <div class="text-right">
-                                <span id="rating-display" class="text-2xl font-extrabold text-indigo-600 dark:text-indigo-400">–</span>
-                                <span class="text-xs font-semibold text-slate-400">/10</span>
-                            </div>
-                        </div>
-
-                        <!-- Clickable 1-10 Score Buttons -->
-                        <div id="rating-buttons" class="grid grid-cols-5 gap-2 mb-4"></div>
-
-                        <!-- Optional Note -->
-                        <div class="mb-3">
-                            <label for="day-note" class="block text-xs font-semibold text-slate-500 dark:text-slate-400 mb-1.5">Quick note (optional)</label>
-                            <textarea id="day-note" rows="3" oninput="debounceSaveNote(this.value)" placeholder="What went well or could be better?" class="w-full px-3 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 border-none text-sm focus:ring-2 focus:ring-indigo-500 outline-none resize-none"></textarea>
-                        </div>
-
-                        <div class="flex items-center justify-between">
-                            <span id="rating-saved-status" class="text-xs text-slate-400">Tap a number to rate</span>
-                            <button onclick="clearDayRating()" id="clear-rating-btn" class="hidden text-xs font-medium text-rose-500 hover:underline">Clear</button>
-                        </div>
-                    </div>
-                </div>
-            </div>
-        </section>
-
-        <!-- TAB: GRAPHS -->
-        <section id="tab-graphs" class="tab-panel hidden animate-fade-in space-y-6">
-            <!-- Manual Overall Day Rating Graph -->
-            <div class="bg-white dark:bg-slate-900 rounded-2xl p-5 sm:p-6 border border-slate-200 dark:border-slate-800 shadow-sm">
-                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-5">
-                    <div>
-                        <h2 class="text-base sm:text-lg font-bold text-slate-900 dark:text-white">Overall Day Rating Graph</h2>
-                        <p class="text-xs text-slate-500 dark:text-slate-400">Your manual self-rated score (1–10) over time</p>
-                    </div>
-                    <div class="inline-flex bg-slate-100 dark:bg-slate-800 p-1 rounded-xl self-start">
-                        <button onclick="setScoreRange('weekly')" id="btn-score-weekly" class="px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-all">Weekly</button>
-                        <button onclick="setScoreRange('monthly')" id="btn-score-monthly" class="px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-all">Monthly</button>
-                    </div>
-                </div>
-                <div class="relative h-64 w-full">
-                    <canvas id="scoreChart"></canvas>
-                </div>
-            </div>
-
-            <!-- Individual Habit Graph -->
-            <div class="bg-white dark:bg-slate-900 rounded-2xl p-5 sm:p-6 border border-slate-200 dark:border-slate-800 shadow-sm">
-                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-5">
-                    <div>
-                        <h2 class="text-base sm:text-lg font-bold text-slate-900 dark:text-white">Individual Habit Consistency</h2>
-                        <p class="text-xs text-slate-500 dark:text-slate-400">Track completion for each habit</p>
-                    </div>
-                    <div class="flex flex-wrap items-center gap-2">
-                        <select id="habit-select" onchange="renderHabitChart()" class="px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 border-none text-sm font-medium focus:ring-2 focus:ring-indigo-500 outline-none"></select>
-                        <div class="inline-flex bg-slate-100 dark:bg-slate-800 p-1 rounded-xl">
-                            <button onclick="setHabitRange('weekly')" id="btn-habit-weekly" class="px-3 py-1.5 rounded-lg text-xs font-semibold transition-all">Weekly</button>
-                            <button onclick="setHabitRange('monthly')" id="btn-habit-monthly" class="px-3 py-1.5 rounded-lg text-xs font-semibold transition-all">Monthly</button>
-                        </div>
-                    </div>
-                </div>
-                <div id="habit-graph-empty" class="hidden py-12 text-center text-sm text-slate-400">
-                    Add a habit to see its weekly and monthly graph.
-                </div>
-                <div id="habit-graph-wrap" class="relative h-60 w-full">
-                    <canvas id="habitChart"></canvas>
-                </div>
-            </div>
-        </section>
-
-        <!-- TAB: SCORECARD -->
-        <section id="tab-scorecard" class="tab-panel hidden animate-fade-in space-y-6">
-            <!-- Summary Cards -->
-            <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
-                <div class="bg-white dark:bg-slate-900 rounded-2xl p-4 sm:p-5 border border-slate-200 dark:border-slate-800 shadow-sm">
-                    <span class="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1">Total Completed</span>
-                    <span id="sc-total-done" class="text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-white">0</span>
-                </div>
-                <div class="bg-white dark:bg-slate-900 rounded-2xl p-4 sm:p-5 border border-slate-200 dark:border-slate-800 shadow-sm">
-                    <span class="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1">30-Day Rate</span>
-                    <span id="sc-rate" class="text-2xl sm:text-3xl font-extrabold text-indigo-600 dark:text-indigo-400">0%</span>
-                </div>
-                <div class="bg-white dark:bg-slate-900 rounded-2xl p-4 sm:p-5 border border-slate-200 dark:border-slate-800 shadow-sm">
-                    <span class="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1">Avg Day Rating</span>
-                    <span id="sc-avg-rating" class="text-2xl sm:text-3xl font-extrabold text-emerald-600 dark:text-emerald-400">–</span>
-                </div>
-                <div class="bg-white dark:bg-slate-900 rounded-2xl p-4 sm:p-5 border border-slate-200 dark:border-slate-800 shadow-sm">
-                    <span class="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1">Best Streak</span>
-                    <span id="sc-best-streak" class="text-2xl sm:text-3xl font-extrabold text-amber-500">0d</span>
-                </div>
-            </div>
-
-            <!-- Habit Breakdown -->
-            <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden">
-                <div class="px-5 py-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
-                    <h3 class="font-bold text-slate-900 dark:text-white">Habit Breakdown</h3>
-                    <button onclick="openClearModal()" class="text-xs font-semibold text-rose-500 hover:underline">Reset All Data</button>
-                </div>
-                <div class="overflow-x-auto">
-                    <table class="w-full text-left border-collapse">
-                        <thead>
-                            <tr class="bg-slate-50 dark:bg-slate-800/50 text-slate-500 dark:text-slate-400 text-xs uppercase tracking-wider">
-                                <th class="py-3 px-5 font-semibold">Habit</th>
-                                <th class="py-3 px-4 font-semibold text-center">Current Streak</th>
-                                <th class="py-3 px-4 font-semibold text-center">Best Streak</th>
-                                <th class="py-3 px-4 font-semibold text-center">30D Rate</th>
-                                <th class="py-3 px-5 font-semibold text-right">Actions</th>
-                            </tr>
-                        </thead>
-                        <tbody id="scorecard-body" class="divide-y divide-slate-100 dark:divide-slate-800 text-sm"></tbody>
-                    </table>
-                </div>
-            </div>
-        </section>
-
-    </main>
-
-    <!-- Subtle Creator Footer -->
-    <footer class="max-w-5xl w-full mx-auto px-4 sm:px-6 pt-2 pb-6 md:pb-8 text-center">
-        <p class="text-xs text-slate-400 dark:text-slate-500">
-            HabitLog made by <span class="font-semibold text-slate-500 dark:text-slate-400">Pranav R Reddy</span>
-        </p>
-    </footer>
-
-    <!-- Mobile Bottom Navigation -->
-    <nav class="md:hidden fixed bottom-0 left-0 right-0 z-30 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-t border-slate-200 dark:border-slate-800 px-2 py-2">
-        <div class="grid grid-cols-3 gap-1">
-            <button onclick="switchTab('today')" data-tab="today" class="nav-mobile flex flex-col items-center py-1.5 rounded-xl text-xs font-medium transition-colors">
-                <svg class="w-5 h-5 mb-0.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4"></path></svg>
-                Today
-            </button>
-            <button onclick="switchTab('graphs')" data-tab="graphs" class="nav-mobile flex flex-col items-center py-1.5 rounded-xl text-xs font-medium transition-colors">
-                <svg class="w-5 h-5 mb-0.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"></path></svg>
-                Graphs
-            </button>
-            <button onclick="switchTab('scorecard')" data-tab="scorecard" class="nav-mobile flex flex-col items-center py-1.5 rounded-xl text-xs font-medium transition-colors">
-                <svg class="w-5 h-5 mb-0.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 3v4M3 5h4M6 17v4m-2-2h4m5-16l2.286 6.857L21 12l-5.714 2.143L13 21l-2.286-6.857L5 12l5.714-2.143L13 3z"></path></svg>
-                Scorecard
-            </button>
-        </div>
-    </nav>
 
     <!-- Add / Edit Habit Modal -->
     <div id="habit-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 backdrop-blur-sm p-4">
@@ -363,6 +429,9 @@
             getAuth,
             GoogleAuthProvider,
             signInWithPopup,
+            signInWithEmailAndPassword,
+            createUserWithEmailAndPassword,
+            updateProfile,
             signOut,
             onAuthStateChanged
         } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
@@ -373,7 +442,6 @@
             onSnapshot
         } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
 
-        // Your Firebase Project Configuration
         const firebaseConfig = {
             apiKey: "AIzaSyCFqg0V96HiU30ZvkmZJ6UXLlB_RrUlwlw",
             authDomain: "habitlog-78d6f.firebaseapp.com",
@@ -392,15 +460,11 @@
         let currentUser = null;
         let unsubscribeDoc = null;
         let noteSaveTimer = null;
+        let authMode = 'signin';
 
         const COLORS = ['#6366f1', '#10b981', '#f59e0b', '#ec4899', '#06b6d4', '#8b5cf6', '#f43f5e'];
 
-        let data = {
-            habits: [],
-            logs: {},
-            ratings: {}
-        };
-
+        let data = { habits: [], logs: {}, ratings: {} };
         let selectedDate = getTodayISO();
         let activeTab = 'today';
         let scoreRange = 'weekly';
@@ -408,6 +472,105 @@
         let scoreChartInstance = null;
         let habitChartInstance = null;
         let confirmCallback = null;
+
+        /** Auth Mode & Handlers */
+        window.setAuthMode = function (mode) {
+            authMode = mode;
+            const isSignup = mode === 'signup';
+            document.getElementById('auth-name-field').classList.toggle('hidden', !isSignup);
+            document.getElementById('auth-submit-btn').textContent = isSignup ? 'Create Account' : 'Sign In';
+            document.getElementById('auth-error').classList.add('hidden');
+
+            document.getElementById('tab-auth-signin').className = 'py-2 rounded-lg text-sm font-semibold transition-all ' + (
+                !isSignup ? 'bg-white dark:bg-slate-900 text-indigo-600 dark:text-indigo-400 shadow-sm' : 'text-slate-500 dark:text-slate-400'
+            );
+            document.getElementById('tab-auth-signup').className = 'py-2 rounded-lg text-sm font-semibold transition-all ' + (
+                isSignup ? 'bg-white dark:bg-slate-900 text-indigo-600 dark:text-indigo-400 shadow-sm' : 'text-slate-500 dark:text-slate-400'
+            );
+        };
+
+        function showAuthError(msg) {
+            const box = document.getElementById('auth-error');
+            box.textContent = msg;
+            box.classList.remove('hidden');
+        }
+
+        window.submitAuthForm = async function (e) {
+            e.preventDefault();
+            const email = document.getElementById('auth-email').value.trim();
+            const password = document.getElementById('auth-password').value;
+            const name = document.getElementById('auth-name').value.trim();
+            const btn = document.getElementById('auth-submit-btn');
+            document.getElementById('auth-error').classList.add('hidden');
+            btn.disabled = true;
+            btn.textContent = authMode === 'signup' ? 'Creating account...' : 'Signing in...';
+
+            try {
+                if (authMode === 'signup') {
+                    const cred = await createUserWithEmailAndPassword(auth, email, password);
+                    if (name) await updateProfile(cred.user, { displayName: name });
+                    showToast('Account created! Welcome to HabitLog.');
+                } else {
+                    await signInWithEmailAndPassword(auth, email, password);
+                    showToast('Welcome back!');
+                }
+            } catch (err) {
+                showAuthError(friendlyAuthError(err.code, err.message));
+            } finally {
+                btn.disabled = false;
+                btn.textContent = authMode === 'signup' ? 'Create Account' : 'Sign In';
+            }
+        };
+
+        window.signInWithGoogle = async function () {
+            document.getElementById('auth-error').classList.add('hidden');
+            try {
+                await signInWithPopup(auth, googleProvider);
+                showToast('Signed in with Google');
+            } catch (err) {
+                showAuthError(friendlyAuthError(err.code, err.message));
+            }
+        };
+
+        function friendlyAuthError(code, fallback) {
+            const map = {
+                'auth/email-already-in-use': 'An account with this email already exists. Try signing in instead.',
+                'auth/invalid-credential': 'Incorrect email or password. Please try again.',
+                'auth/user-not-found': 'No account found with this email. Try Create Account.',
+                'auth/wrong-password': 'Incorrect password. Please try again.',
+                'auth/weak-password': 'Password must be at least 6 characters.',
+                'auth/operation-not-allowed': 'Email/Password sign-in is not enabled yet in Firebase Console.',
+                'auth/popup-closed-by-user': 'Google sign-in popup was closed.'
+            };
+            return map[code] || fallback || 'Authentication failed. Please try again.';
+        }
+
+        window.handleSignOutClick = function () {
+            openConfirmModal('Sign Out', 'Sign out of HabitLog on this device?', 'Sign Out', async () => {
+                await signOut(auth);
+                showToast('Signed out');
+            });
+        };
+
+        /** Auth State Gate */
+        onAuthStateChanged(auth, (user) => {
+            currentUser = user;
+            document.getElementById('loading-screen').classList.add('hidden');
+
+            if (user) {
+                document.getElementById('auth-screen').classList.add('hidden');
+                document.getElementById('app-container').classList.remove('hidden');
+                document.getElementById('user-email-display').textContent = user.displayName ? `${user.displayName} (${user.email})` : (user.email || user.uid);
+                document.getElementById('user-btn-label').textContent = 'Sign Out';
+                subscribeToUserData(user.uid);
+            } else {
+                if (unsubscribeDoc) unsubscribeDoc();
+                data = { habits: [], logs: {}, ratings: {} };
+                document.getElementById('app-container').classList.add('hidden');
+                document.getElementById('auth-screen').classList.remove('hidden');
+                document.getElementById('auth-password').value = '';
+            }
+        });
 
         /** Date Helpers */
         function getTodayISO() {
@@ -417,8 +580,7 @@
         }
 
         function formatDateLabel(iso) {
-            const today = getTodayISO();
-            if (iso === today) return 'Today';
+            if (iso === getTodayISO()) return 'Today';
             const d = new Date(iso + 'T00:00:00');
             return d.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' });
         }
@@ -437,10 +599,9 @@
 
         /** UI Helpers */
         function setSyncStatus(state, label) {
-            const box = document.getElementById('sync-status');
             const dot = document.getElementById('sync-dot');
             const text = document.getElementById('sync-text');
-            box.classList.remove('hidden');
+            if (!dot || !text) return;
             text.textContent = label;
             dot.className = 'w-2 h-2 rounded-full ' + (
                 state === 'synced' ? 'bg-emerald-500' :
@@ -460,50 +621,14 @@
             }, 2600);
         }
 
-        function updateAuthUI(user) {
-            const btnText = document.getElementById('auth-btn-text');
-            const banner = document.getElementById('account-banner');
-            const uidDisplay = document.getElementById('user-id-display');
-            const badge = document.getElementById('account-type-badge');
-
-            if (user) {
-                banner.classList.remove('hidden');
-                uidDisplay.textContent = user.email || user.uid;
-                btnText.textContent = user.displayName ? user.displayName.split(' ')[0] : 'Sign Out';
-                badge.textContent = 'Signed in with Google';
-            } else {
-                banner.classList.add('hidden');
-                btnText.textContent = 'Sign In';
-            }
-        }
-
-        /** Local Storage Fallback (when signed out) */
-        function loadLocal() {
-            try {
-                const raw = localStorage.getItem('habitlog_local_data');
-                if (raw) {
-                    const parsed = JSON.parse(raw);
-                    data.habits = Array.isArray(parsed.habits) ? parsed.habits : [];
-                    data.logs = parsed.logs && typeof parsed.logs === 'object' ? parsed.logs : {};
-                    data.ratings = parsed.ratings && typeof parsed.ratings === 'object' ? parsed.ratings : {};
-                }
-            } catch (e) {}
-        }
-
-        function saveLocal() {
-            try {
-                localStorage.setItem('habitlog_local_data', JSON.stringify(data));
-            } catch (e) {}
-        }
-
-        /** Firestore Persistence (matches rules: /users/{userId}/{document=**}) */
+        /** Firestore Persistence */
         function getUserDocRef(uid) {
             return doc(db, 'users', uid, 'habitlog', 'state');
         }
 
         function subscribeToUserData(uid) {
             if (unsubscribeDoc) unsubscribeDoc();
-            setSyncStatus('syncing', 'Loading cloud data...');
+            setSyncStatus('syncing', 'Loading...');
             unsubscribeDoc = onSnapshot(
                 getUserDocRef(uid),
                 (snapshot) => {
@@ -519,18 +644,14 @@
                     renderAll();
                 },
                 (err) => {
-                    console.error('Firestore snapshot error:', err);
+                    console.error('Firestore error:', err);
                     setSyncStatus('error', 'Sync error');
                 }
             );
         }
 
         async function saveToCloud() {
-            saveLocal();
-            if (!db || !currentUser) {
-                setSyncStatus('local', 'Local mode');
-                return;
-            }
+            if (!db || !currentUser) return;
             setSyncStatus('syncing', 'Saving...');
             try {
                 await setDoc(getUserDocRef(currentUser.uid), {
@@ -547,41 +668,9 @@
             }
         }
 
-        /** Auth Listener */
-        onAuthStateChanged(auth, (user) => {
-            currentUser = user;
-            updateAuthUI(user);
-            if (user) {
-                subscribeToUserData(user.uid);
-            } else {
-                if (unsubscribeDoc) unsubscribeDoc();
-                loadLocal();
-                setSyncStatus('local', 'Sign in to sync');
-                renderAll();
-            }
-        });
-
-        window.handleAuthClick = async function () {
-            if (currentUser) {
-                openConfirmModal('Sign Out', 'Sign out of your Google account on this device?', 'Sign Out', async () => {
-                    await signOut(auth);
-                    showToast('Signed out');
-                });
-            } else {
-                try {
-                    await signInWithPopup(auth, googleProvider);
-                    showToast('Signed in with Google');
-                } catch (err) {
-                    console.error('Auth error:', err);
-                    showToast(err.message || 'Sign-in failed');
-                }
-            }
-        };
-
         /** Theme */
         function initTheme() {
-            const saved = localStorage.getItem('habitlog_theme');
-            if (saved === 'dark') {
+            if (localStorage.getItem('habitlog_theme') === 'dark') {
                 document.documentElement.classList.add('dark');
                 document.getElementById('icon-sun').classList.remove('hidden');
                 document.getElementById('icon-moon').classList.add('hidden');
@@ -636,7 +725,7 @@
             renderToday();
         };
 
-        /** Render Functions */
+        /** Render */
         function renderAll() {
             renderToday();
             if (activeTab === 'graphs') renderGraphs();
@@ -688,7 +777,6 @@
                 document.getElementById('today-progress-badge').textContent = `${doneCount} / ${data.habits.length} done`;
             }
 
-            // Render Day Rating
             const ratingObj = data.ratings[selectedDate] || {};
             const currentScore = ratingObj.score || null;
             document.getElementById('rating-display').textContent = currentScore !== null ? currentScore : '–';
@@ -696,8 +784,7 @@
             document.getElementById('clear-rating-btn').classList.toggle('hidden', currentScore === null && !ratingObj.note);
             document.getElementById('rating-saved-status').textContent = currentScore !== null ? `Rated ${currentScore}/10` : 'Tap a number to rate';
 
-            const btnContainer = document.getElementById('rating-buttons');
-            btnContainer.innerHTML = Array.from({ length: 10 }, (_, i) => i + 1).map(n => {
+            document.getElementById('rating-buttons').innerHTML = Array.from({ length: 10 }, (_, i) => i + 1).map(n => {
                 const active = currentScore === n;
                 return `<button onclick="setDayRating(${n})" class="py-2 rounded-xl text-sm font-bold transition-all ${active ? 'bg-indigo-600 text-white shadow-sm scale-105' : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700'}">${n}</button>`;
             }).join('');
@@ -705,11 +792,8 @@
 
         window.toggleHabit = function (id) {
             if (!data.logs[selectedDate]) data.logs[selectedDate] = {};
-            if (data.logs[selectedDate][id]) {
-                delete data.logs[selectedDate][id];
-            } else {
-                data.logs[selectedDate][id] = true;
-            }
+            if (data.logs[selectedDate][id]) delete data.logs[selectedDate][id];
+            else data.logs[selectedDate][id] = true;
             renderToday();
             saveToCloud();
         };
@@ -749,6 +833,7 @@
         window.selectColor = renderColorOptions;
 
         window.openHabitModal = function (editId = '') {
+            if (!currentUser) return;
             document.getElementById('edit-habit-id').value = editId;
             if (editId) {
                 const h = data.habits.find(x => x.id === editId);
@@ -779,6 +864,7 @@
 
         window.submitHabit = function (e) {
             e.preventDefault();
+            if (!currentUser) return;
             const editId = document.getElementById('edit-habit-id').value;
             const name = document.getElementById('input-name').value.trim();
             const category = document.getElementById('input-category').value;
@@ -842,14 +928,8 @@
         };
 
         /** Graphs */
-        window.setScoreRange = function (r) {
-            scoreRange = r;
-            renderGraphs();
-        };
-        window.setHabitRange = function (r) {
-            habitRange = r;
-            renderHabitChart();
-        };
+        window.setScoreRange = function (r) { scoreRange = r; renderGraphs(); };
+        window.setHabitRange = function (r) { habitRange = r; renderHabitChart(); };
 
         function updateRangeButtons(prefix, range) {
             ['weekly', 'monthly'].forEach(r => {
@@ -898,7 +978,6 @@
                 }
             });
 
-            // Populate habit select
             const select = document.getElementById('habit-select');
             const prevVal = select.value;
             select.innerHTML = data.habits.map(h => `<option value="${h.id}">${h.emoji ? h.emoji + ' ' : ''}${escapeHtml(h.name)}</option>`).join('');
@@ -954,9 +1033,8 @@
 
         /** Scorecard */
         function getStreaks(habitId) {
-            const today = getTodayISO();
             let current = 0;
-            let d = new Date(today + 'T00:00:00');
+            let d = new Date(getTodayISO() + 'T00:00:00');
             for (let i = 0; i < 365; i++) {
                 const tzOffset = d.getTimezoneOffset() * 60000;
                 const iso = new Date(d - tzOffset).toISOString().split('T')[0];
@@ -975,9 +1053,7 @@
                     if (prev) {
                         const diff = (new Date(iso + 'T00:00:00') - new Date(prev + 'T00:00:00')) / 86400000;
                         run = diff === 1 ? run + 1 : 1;
-                    } else {
-                        run = 1;
-                    }
+                    } else run = 1;
                     if (run > best) best = run;
                     prev = iso;
                 }
@@ -992,9 +1068,7 @@
             const possible = data.habits.length * 30;
             let done30 = 0;
             last30.forEach(d => {
-                if (data.logs[d]) {
-                    data.habits.forEach(h => { if (data.logs[d][h.id]) done30++; });
-                }
+                if (data.logs[d]) data.habits.forEach(h => { if (data.logs[d][h.id]) done30++; });
             });
             const rate30 = possible > 0 ? Math.round((done30 / possible) * 100) : 0;
 
@@ -1042,8 +1116,6 @@
         // Init
         initTheme();
         switchTab('today');
-        loadLocal();
-        renderAll();
     </script>
 </body>
 </html>
