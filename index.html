@@ -3,10 +3,10 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>HabitLog - All-in-One Habit, To-Do & Notes App</title> 
+    <title>HabitLog - All-in-One Habit, To-Do & Notes App</title>
     <!-- Favicon / App Logo -->
     <link rel="icon" type="image/png" href="habitlog_logo_clean_small.png?v=2">
-<link rel="apple-touch-icon" href="habitlog_logo_clean_small.png?v=2">
+    <link rel="apple-touch-icon" href="habitlog_logo_clean_small.png?v=2">
     <!-- Tailwind CSS -->
     <script src="https://cdn.tailwindcss.com"></script>
     <!-- Chart.js -->
@@ -49,7 +49,7 @@
 
     <!-- LOADING SCREEN -->
     <div id="loading-screen" class="fixed inset-0 z-50 bg-slate-50 dark:bg-slate-950 flex flex-col items-center justify-center">
-        <img src="habitlog_logo_clean_small.png" alt="HabitLog" class="w-14 h-14 rounded-2xl shadow-md mb-4 object-cover animate-pulse">
+        <img src="habitlog_logo_clean_small.png?v=2" alt="HabitLog" class="w-14 h-14 rounded-2xl shadow-md mb-4 object-cover animate-pulse">
         <p class="text-sm font-medium text-slate-500 dark:text-slate-400">Loading HabitLog...</p>
     </div>
 
@@ -57,7 +57,7 @@
     <div id="auth-screen" class="hidden min-h-screen flex flex-col items-center justify-center px-4 py-10">
         <div class="w-full max-w-md bg-white dark:bg-slate-900 rounded-3xl shadow-xl border border-slate-200 dark:border-slate-800 p-7 sm:p-8 animate-fade-in">
             <div class="flex flex-col items-center text-center mb-6">
-                <img src="habitlog_logo_clean_small.png" alt="HabitLog" class="w-16 h-16 rounded-2xl shadow-md mb-3 object-cover">
+                <img src="habitlog_logo_clean_small.png?v=2" alt="HabitLog" class="w-16 h-16 rounded-2xl shadow-md mb-3 object-cover">
                 <h1 class="text-2xl font-extrabold tracking-tight text-slate-900 dark:text-white">HabitLog</h1>
                 <p class="text-sm text-slate-500 dark:text-slate-400 mt-1">Habits, Daily To-Dos, and Quick Notes — all in one place.</p>
             </div>
@@ -114,7 +114,7 @@
             <div class="max-w-5xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-2">
                 <!-- Logo -->
                 <div class="flex items-center space-x-2.5 shrink-0">
-                    <img src="habitlog_logo_clean_small.png" alt="HabitLog" class="w-9 h-9 rounded-xl shadow-sm object-cover">
+                    <img src="habitlog_logo_clean_small.png?v=2" alt="HabitLog" class="w-9 h-9 rounded-xl shadow-sm object-cover">
                     <span class="font-bold text-lg tracking-tight">HabitLog</span>
                 </div>
 
@@ -742,7 +742,7 @@
                     todos: data.todos,
                     notes: data.notes,
                     updatedAt: Date.now()
-                }, { merge: true });
+                });
                 setSyncStatus('synced', 'Synced');
             } catch (err) {
                 console.error('Save error:', err);
