@@ -11,8 +11,8 @@
     <script src="https://cdn.tailwindcss.com"></script>
     <!-- Chart.js -->
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
-    <!-- Inter Font -->
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <!-- Fonts: Inter + Note Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Caveat:wght@500;600;700&family=Lora:ital,wght@0,400;0,600;1,400&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
     <script>
         tailwind.config = {
             darkMode: 'class',
@@ -43,6 +43,10 @@
         .animate-pop { animation: pop 0.2s ease-in-out; }
         input[type=date]::-webkit-calendar-picker-indicator { cursor: pointer; filter: invert(0.5); }
         .dark input[type=date]::-webkit-calendar-picker-indicator { filter: invert(0.8); }
+        .note-font-sans { font-family: 'Inter', sans-serif; }
+        .note-font-serif { font-family: 'Lora', Georgia, serif; }
+        .note-font-mono { font-family: 'JetBrains Mono', monospace; font-size: 0.8125rem; }
+        .note-font-hand { font-family: 'Caveat', cursive; font-size: 1.15rem; line-height: 1.35; }
     </style>
 </head>
 <body class="bg-slate-50 text-slate-800 dark:bg-slate-950 dark:text-slate-100 min-h-screen flex flex-col transition-colors duration-200">
@@ -53,7 +57,7 @@
         <p class="text-sm font-medium text-slate-500 dark:text-slate-400">Loading HabitLog...</p>
     </div>
 
-    <!-- AUTH SCREEN (Blocks access until signed in) -->
+    <!-- AUTH SCREEN -->
     <div id="auth-screen" class="hidden min-h-screen flex flex-col items-center justify-center px-4 py-10">
         <div class="w-full max-w-md bg-white dark:bg-slate-900 rounded-3xl shadow-xl border border-slate-200 dark:border-slate-800 p-7 sm:p-8 animate-fade-in">
             <div class="flex flex-col items-center text-center mb-6">
@@ -106,19 +110,17 @@
         </p>
     </div>
 
-    <!-- MAIN APP CONTAINER (Only visible when signed in) -->
+    <!-- MAIN APP CONTAINER -->
     <div id="app-container" class="hidden min-h-screen flex flex-col pb-24 md:pb-8">
 
         <!-- Header -->
         <header class="sticky top-0 z-30 bg-white/85 dark:bg-slate-900/85 backdrop-blur-md border-b border-slate-200 dark:border-slate-800">
             <div class="max-w-5xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-2">
-                <!-- Logo -->
                 <div class="flex items-center space-x-2.5 shrink-0">
                     <img src="habitlog_logo_clean_small.png?v=2" alt="HabitLog" class="w-9 h-9 rounded-xl shadow-sm object-cover">
                     <span class="font-bold text-lg tracking-tight">HabitLog</span>
                 </div>
 
-                <!-- Desktop Tabs -->
                 <nav class="hidden md:flex items-center space-x-1 bg-slate-100 dark:bg-slate-800 p-1 rounded-xl">
                     <button onclick="switchTab('today')" data-tab="today" class="nav-desktop px-3.5 py-1.5 rounded-lg text-sm font-medium transition-all">Today</button>
                     <button onclick="switchTab('todo')" data-tab="todo" class="nav-desktop px-3.5 py-1.5 rounded-lg text-sm font-medium transition-all">To-Do</button>
@@ -127,7 +129,6 @@
                     <button onclick="switchTab('scorecard')" data-tab="scorecard" class="nav-desktop px-3.5 py-1.5 rounded-lg text-sm font-medium transition-all">Scorecard</button>
                 </nav>
 
-                <!-- Actions -->
                 <div class="flex items-center space-x-2">
                     <div id="sync-status" class="hidden sm:inline-flex items-center space-x-1.5 px-2.5 py-1 rounded-full text-xs font-medium bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400">
                         <span id="sync-dot" class="w-2 h-2 rounded-full bg-emerald-500"></span>
@@ -164,7 +165,7 @@
                 <span class="font-semibold text-indigo-600 dark:text-indigo-400">Cloud Sync Active</span>
             </div>
 
-            <!-- Date Navigation Bar (visible on Today & To-Do tabs) -->
+            <!-- Date Navigation Bar -->
             <div id="date-bar" class="bg-white dark:bg-slate-900 rounded-2xl p-3.5 mb-5 border border-slate-200 dark:border-slate-800 shadow-sm flex flex-wrap items-center justify-between gap-3">
                 <div class="flex items-center space-x-2">
                     <button onclick="shiftDate(-1)" class="p-2 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 transition-colors" aria-label="Previous day">
@@ -186,9 +187,17 @@
                 <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
                     <!-- Left: Habit Checklist -->
                     <div class="lg:col-span-2 space-y-3">
-                        <div class="flex items-center justify-between px-1">
+                        <div class="flex flex-wrap items-center justify-between gap-2 px-1">
                             <h2 class="text-base font-bold text-slate-900 dark:text-white">Daily Habits</h2>
-                            <span id="today-progress-badge" class="text-xs font-semibold text-slate-500 dark:text-slate-400">0 / 0 done</span>
+                            <div class="flex items-center space-x-2.5">
+                                <select id="habit-sort" onchange="setHabitSort(this.value)" class="px-2.5 py-1 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-xs font-medium text-slate-600 dark:text-slate-300 focus:ring-2 focus:ring-indigo-500 outline-none">
+                                    <option value="alpha">Sort: A → Z</option>
+                                    <option value="alpha-desc">Sort: Z → A</option>
+                                    <option value="importance">Sort: Importance</option>
+                                    <option value="default">Sort: Added Order</option>
+                                </select>
+                                <span id="today-progress-badge" class="text-xs font-semibold text-slate-500 dark:text-slate-400">0 / 0 done</span>
+                            </div>
                         </div>
 
                         <div id="habit-list" class="space-y-2.5"></div>
@@ -263,7 +272,7 @@
                 <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                     <div>
                         <h2 class="text-lg font-bold text-slate-900 dark:text-white">Notes</h2>
-                        <p class="text-xs text-slate-500 dark:text-slate-400">Save quick thoughts, ideas, and reminders</p>
+                        <p class="text-xs text-slate-500 dark:text-slate-400">Save quick thoughts, ideas, fonts, and attachments</p>
                     </div>
                     <div class="flex items-center gap-2">
                         <input type="text" id="notes-search" oninput="renderNotes()" placeholder="Search notes..." class="px-3.5 py-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-sm focus:ring-2 focus:ring-indigo-500 outline-none w-full sm:w-56">
@@ -296,8 +305,8 @@
                             <p class="text-xs text-slate-500 dark:text-slate-400">Your manual self-rated score (1–10) over time</p>
                         </div>
                         <div class="inline-flex bg-slate-100 dark:bg-slate-800 p-1 rounded-xl self-start">
-                            <button onclick="setScoreRange('weekly')" id="btn-score-weekly" class="px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-all">Weekly</button>
-                            <button onclick="setScoreRange('monthly')" id="btn-score-monthly" class="px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-all">Monthly</button>
+                            <button onclick="setScoreRange('weekly')" id="btn-score-weekly" class="px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-all">Past 7 Days</button>
+                            <button onclick="setScoreRange('monthly')" id="btn-score-monthly" class="px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-all">Past 30 Days</button>
                         </div>
                     </div>
                     <div class="relative h-64 w-full">
@@ -314,13 +323,13 @@
                         <div class="flex flex-wrap items-center gap-2">
                             <select id="habit-select" onchange="renderHabitChart()" class="px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 border-none text-sm font-medium focus:ring-2 focus:ring-indigo-500 outline-none"></select>
                             <div class="inline-flex bg-slate-100 dark:bg-slate-800 p-1 rounded-xl">
-                                <button onclick="setHabitRange('weekly')" id="btn-habit-weekly" class="px-3 py-1.5 rounded-lg text-xs font-semibold transition-all">Weekly</button>
-                                <button onclick="setHabitRange('monthly')" id="btn-habit-monthly" class="px-3 py-1.5 rounded-lg text-xs font-semibold transition-all">Monthly</button>
+                                <button onclick="setHabitRange('weekly')" id="btn-habit-weekly" class="px-3 py-1.5 rounded-lg text-xs font-semibold transition-all">Past 7 Days</button>
+                                <button onclick="setHabitRange('monthly')" id="btn-habit-monthly" class="px-3 py-1.5 rounded-lg text-xs font-semibold transition-all">Past 30 Days</button>
                             </div>
                         </div>
                     </div>
                     <div id="habit-graph-empty" class="hidden py-12 text-center text-sm text-slate-400">
-                        Add a habit to see its weekly and monthly graph.
+                        Add a habit to see its graph.
                     </div>
                     <div id="habit-graph-wrap" class="relative h-60 w-full">
                         <canvas id="habitChart"></canvas>
@@ -413,7 +422,7 @@
 
     <!-- Add / Edit Habit Modal -->
     <div id="habit-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 backdrop-blur-sm p-4">
-        <div class="bg-white dark:bg-slate-900 w-full max-w-sm rounded-2xl shadow-2xl border border-slate-200 dark:border-slate-800 p-6 animate-fade-in">
+        <div class="bg-white dark:bg-slate-900 w-full max-w-sm rounded-2xl shadow-2xl border border-slate-200 dark:border-slate-800 p-6 animate-fade-in max-h-[90vh] overflow-y-auto">
             <div class="flex items-center justify-between mb-4">
                 <h3 id="habit-modal-title" class="text-lg font-bold text-slate-900 dark:text-white">New Habit</h3>
                 <button onclick="closeHabitModal()" class="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800">
@@ -425,6 +434,10 @@
                 <div>
                     <label class="block text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1.5">Habit Name</label>
                     <input type="text" id="input-name" required maxlength="50" placeholder="e.g., Exercise 30 mins" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 border-none text-sm focus:ring-2 focus:ring-indigo-500 outline-none">
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1.5">Description (optional)</label>
+                    <textarea id="input-description" rows="2" maxlength="160" placeholder="e.g., Push-ups, squats, and 20 min jog" class="w-full px-3.5 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 border-none text-sm focus:ring-2 focus:ring-indigo-500 outline-none resize-none"></textarea>
                 </div>
                 <div class="grid grid-cols-2 gap-3">
                     <div>
@@ -444,7 +457,12 @@
                     </div>
                 </div>
                 <div>
-                    <label class="block text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-2">Color</label>
+                    <label class="block text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-2">Importance</label>
+                    <div id="importance-options" class="grid grid-cols-4 gap-1.5"></div>
+                    <input type="hidden" id="input-importance" value="none">
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-2">Checkmark Color</label>
                     <div id="color-options" class="flex items-center space-x-2.5"></div>
                     <input type="hidden" id="input-color" value="#6366f1">
                 </div>
@@ -456,9 +474,9 @@
         </div>
     </div>
 
-    <!-- Add / Edit Note Modal (Google Keep style) -->
+    <!-- Add / Edit Note Modal -->
     <div id="note-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 backdrop-blur-sm p-4">
-        <div class="bg-white dark:bg-slate-900 w-full max-w-md rounded-2xl shadow-2xl border border-slate-200 dark:border-slate-800 p-6 animate-fade-in">
+        <div class="bg-white dark:bg-slate-900 w-full max-w-md rounded-2xl shadow-2xl border border-slate-200 dark:border-slate-800 p-6 animate-fade-in max-h-[90vh] overflow-y-auto">
             <div class="flex items-center justify-between mb-4">
                 <h3 id="note-modal-title" class="text-lg font-bold text-slate-900 dark:text-white">New Note</h3>
                 <button onclick="closeNoteModal()" class="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800">
@@ -471,8 +489,34 @@
                     <input type="text" id="note-title" maxlength="80" placeholder="Title" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 border-none text-sm font-semibold focus:ring-2 focus:ring-indigo-500 outline-none">
                 </div>
                 <div>
-                    <textarea id="note-body" rows="5" required placeholder="Take a note..." class="w-full px-3.5 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 border-none text-sm focus:ring-2 focus:ring-indigo-500 outline-none resize-none"></textarea>
+                    <textarea id="note-body" rows="5" required placeholder="Take a note..." class="w-full px-3.5 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 border-none text-sm focus:ring-2 focus:ring-indigo-500 outline-none resize-none note-font-sans"></textarea>
                 </div>
+
+                <!-- Font Selector -->
+                <div class="flex items-center justify-between gap-2">
+                    <label for="note-font" class="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">Font Style</label>
+                    <select id="note-font" onchange="previewNoteFont(this.value)" class="px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 border-none text-xs font-medium focus:ring-2 focus:ring-indigo-500 outline-none">
+                        <option value="sans">Sans (Default)</option>
+                        <option value="serif">Serif (Lora)</option>
+                        <option value="mono">Monospace</option>
+                        <option value="hand">Handwriting (Caveat)</option>
+                    </select>
+                </div>
+
+                <!-- File Attachments -->
+                <div class="space-y-2">
+                    <div class="flex items-center justify-between">
+                        <span class="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">Attachments</span>
+                        <label class="inline-flex items-center space-x-1 px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-xs font-semibold text-indigo-600 dark:text-indigo-400 cursor-pointer transition-colors">
+                            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15.172 7l-6.586 6.586a2 2 0 102.828 2.828l6.414-6.586a4 4 0 00-5.656-5.656l-6.415 6.585a6 6 0 108.486 8.486L20.5 13"></path></svg>
+                            <span>Attach File</span>
+                            <input type="file" id="note-file-input" onchange="handleNoteFileSelect(event)" multiple class="hidden">
+                        </label>
+                    </div>
+                    <p class="text-[11px] text-slate-400">Max 400 KB per file (images, PDFs, text, etc.).</p>
+                    <div id="note-attachments-preview" class="flex flex-wrap gap-2"></div>
+                </div>
+
                 <div class="flex items-center justify-between">
                     <div id="note-color-options" class="flex items-center space-x-2"></div>
                     <label class="inline-flex items-center space-x-1.5 text-xs font-medium text-slate-600 dark:text-slate-300 cursor-pointer">
@@ -542,6 +586,12 @@
         let authMode = 'signin';
 
         const COLORS = ['#6366f1', '#10b981', '#f59e0b', '#ec4899', '#06b6d4', '#8b5cf6', '#f43f5e'];
+        const IMPORTANCE_META = {
+            high:   { label: 'Important', dot: 'bg-red-500',    badge: 'bg-red-50 text-red-600 dark:bg-red-950/50 dark:text-red-400',    rank: 3 },
+            medium: { label: 'Medium',    dot: 'bg-orange-500', badge: 'bg-orange-50 text-orange-600 dark:bg-orange-950/50 dark:text-orange-400', rank: 2 },
+            low:    { label: 'Low',       dot: 'bg-yellow-400', badge: 'bg-yellow-50 text-yellow-700 dark:bg-yellow-950/50 dark:text-yellow-400', rank: 1 },
+            none:   { label: 'None',      dot: 'bg-slate-300',  badge: '', rank: 0 }
+        };
         const NOTE_STYLES = {
             default: { swatch: '#e2e8f0', card: 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800' },
             amber:   { swatch: '#fde68a', card: 'bg-amber-50 dark:bg-amber-950/35 border-amber-200 dark:border-amber-900/60' },
@@ -550,15 +600,24 @@
             violet:  { swatch: '#ddd6fe', card: 'bg-violet-50 dark:bg-violet-950/35 border-violet-200 dark:border-violet-900/60' },
             rose:    { swatch: '#fecdd3', card: 'bg-rose-50 dark:bg-rose-950/35 border-rose-200 dark:border-rose-900/60' }
         };
+        const FONT_CLASSES = {
+            sans: 'note-font-sans',
+            serif: 'note-font-serif',
+            mono: 'note-font-mono',
+            hand: 'note-font-hand'
+        };
+        const MAX_FILE_BYTES = 400 * 1024; // 400 KB limit for Firestore doc safety
 
         let data = { habits: [], logs: {}, ratings: {}, todos: {}, notes: [] };
         let selectedDate = getTodayISO();
         let activeTab = 'today';
+        let habitSort = localStorage.getItem('habitlog_sort') || 'alpha';
         let scoreRange = 'weekly';
         let habitRange = 'weekly';
         let scoreChartInstance = null;
         let habitChartInstance = null;
         let confirmCallback = null;
+        let tempNoteAttachments = [];
 
         /** Auth */
         window.setAuthMode = function (mode) {
@@ -677,6 +736,35 @@
             return dates;
         }
 
+        function formatBytes(bytes) {
+            if (bytes < 1024) return bytes + ' B';
+            return (bytes / 1024).toFixed(1) + ' KB';
+        }
+
+        function getSortedHabits() {
+            const arr = [...data.habits];
+            if (habitSort === 'alpha') {
+                arr.sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }));
+            } else if (habitSort === 'alpha-desc') {
+                arr.sort((a, b) => b.name.localeCompare(a.name, undefined, { sensitivity: 'base' }));
+            } else if (habitSort === 'importance') {
+                arr.sort((a, b) => {
+                    const ra = (IMPORTANCE_META[a.importance] || IMPORTANCE_META.none).rank;
+                    const rb = (IMPORTANCE_META[b.importance] || IMPORTANCE_META.none).rank;
+                    if (rb !== ra) return rb - ra;
+                    return a.name.localeCompare(b.name, undefined, { sensitivity: 'base' });
+                });
+            }
+            return arr;
+        }
+
+        window.setHabitSort = function (val) {
+            habitSort = val;
+            localStorage.setItem('habitlog_sort', val);
+            renderToday();
+            if (activeTab === 'scorecard') renderScorecard();
+        };
+
         function setSyncStatus(state, label) {
             const dot = document.getElementById('sync-dot');
             const text = document.getElementById('sync-text');
@@ -747,7 +835,7 @@
             } catch (err) {
                 console.error('Save error:', err);
                 setSyncStatus('error', 'Sync failed');
-                showToast('Could not sync to cloud');
+                showToast('Could not sync to cloud (check file size)');
             }
         }
 
@@ -835,32 +923,41 @@
         function renderToday() {
             document.getElementById('date-picker').value = selectedDate;
             document.getElementById('date-label').textContent = formatDateLabel(selectedDate);
+            const sortSelect = document.getElementById('habit-sort');
+            if (sortSelect) sortSelect.value = habitSort;
 
             const list = document.getElementById('habit-list');
             const empty = document.getElementById('empty-habits');
             const dayLogs = data.logs[selectedDate] || {};
+            const sorted = getSortedHabits();
 
-            if (data.habits.length === 0) {
+            if (sorted.length === 0) {
                 list.innerHTML = '';
                 empty.classList.remove('hidden');
                 document.getElementById('today-progress-badge').textContent = '0 / 0 done';
             } else {
                 empty.classList.add('hidden');
                 let doneCount = 0;
-                list.innerHTML = data.habits.map(h => {
+                list.innerHTML = sorted.map(h => {
                     const checked = !!dayLogs[h.id];
                     if (checked) doneCount++;
+                    const imp = IMPORTANCE_META[h.importance] || IMPORTANCE_META.none;
+                    const showImp = h.importance && h.importance !== 'none';
                     return `
                         <div class="group bg-white dark:bg-slate-900 rounded-2xl p-3.5 border border-slate-200 dark:border-slate-800 shadow-sm flex items-center justify-between gap-3 transition-all hover:border-slate-300 dark:hover:border-slate-700">
-                            <button onclick="toggleHabit('${h.id}')" class="flex items-center space-x-3.5 flex-1 text-left min-w-0">
-                                <span class="w-7 h-7 rounded-xl border-2 flex items-center justify-center shrink-0 transition-all ${checked ? 'animate-pop text-white border-transparent' : 'border-slate-300 dark:border-slate-600'}" style="${checked ? `background-color:${h.color};` : ''}">
+                            <button onclick="toggleHabit('${h.id}')" class="flex items-start space-x-3.5 flex-1 text-left min-w-0">
+                                <span class="w-7 h-7 mt-0.5 rounded-xl border-2 flex items-center justify-center shrink-0 transition-all ${checked ? 'animate-pop text-white border-transparent' : 'border-slate-300 dark:border-slate-600'}" style="${checked ? `background-color:${h.color};` : ''}">
                                     ${checked ? '<svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="3" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"></path></svg>' : ''}
                                 </span>
-                                <div class="min-w-0">
-                                    <p class="font-semibold text-sm truncate ${checked ? 'line-through text-slate-400 dark:text-slate-500' : 'text-slate-900 dark:text-white'}">
-                                        ${h.emoji ? `<span class="mr-1.5">${h.emoji}</span>` : ''}${escapeHtml(h.name)}
-                                    </p>
-                                    <span class="text-xs text-slate-400">${escapeHtml(h.category || 'General')}</span>
+                                <div class="min-w-0 flex-1">
+                                    <div class="flex flex-wrap items-center gap-2">
+                                        <p class="font-semibold text-sm ${checked ? 'line-through text-slate-400 dark:text-slate-500' : 'text-slate-900 dark:text-white'}">
+                                            ${h.emoji ? `<span class="mr-1.5">${h.emoji}</span>` : ''}${escapeHtml(h.name)}
+                                        </p>
+                                        ${showImp ? `<span class="inline-flex items-center space-x-1 px-2 py-0.5 rounded-full text-[10px] font-semibold ${imp.badge}"><span class="w-1.5 h-1.5 rounded-full ${imp.dot}"></span><span>${imp.label}</span></span>` : ''}
+                                    </div>
+                                    ${h.description ? `<p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5 break-words">${escapeHtml(h.description)}</p>` : ''}
+                                    <span class="text-[11px] text-slate-400">${escapeHtml(h.category || 'General')}</span>
                                 </div>
                             </button>
                             <div class="flex items-center space-x-1 shrink-0">
@@ -874,7 +971,7 @@
                         </div>
                     `;
                 }).join('');
-                document.getElementById('today-progress-badge').textContent = `${doneCount} / ${data.habits.length} done`;
+                document.getElementById('today-progress-badge').textContent = `${doneCount} / ${sorted.length} done`;
             }
 
             const ratingObj = data.ratings[selectedDate] || {};
@@ -982,7 +1079,7 @@
             saveToCloud();
         };
 
-        /** GOOGLE KEEP-STYLE NOTES */
+        /** GOOGLE KEEP-STYLE NOTES (with Fonts & Attachments) */
         function renderNoteColorOptions(selected) {
             document.getElementById('note-color').value = selected;
             document.getElementById('note-color-options').innerHTML = Object.keys(NOTE_STYLES).map(key => `
@@ -990,6 +1087,60 @@
             `).join('');
         }
         window.selectNoteColor = renderNoteColorOptions;
+
+        window.previewNoteFont = function (fontKey) {
+            const body = document.getElementById('note-body');
+            Object.values(FONT_CLASSES).forEach(cls => body.classList.remove(cls));
+            body.classList.add(FONT_CLASSES[fontKey] || 'note-font-sans');
+        };
+
+        window.handleNoteFileSelect = function (e) {
+            const files = Array.from(e.target.files || []);
+            if (!files.length) return;
+            files.forEach(file => {
+                if (file.size > MAX_FILE_BYTES) {
+                    showToast(`${file.name} is over 400 KB limit`);
+                    return;
+                }
+                const reader = new FileReader();
+                reader.onload = () => {
+                    tempNoteAttachments.push({
+                        id: 'a_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+                        name: file.name,
+                        type: file.type || 'application/octet-stream',
+                        size: file.size,
+                        dataUrl: reader.result
+                    });
+                    renderNoteAttachmentsPreview();
+                };
+                reader.readAsDataURL(file);
+            });
+            e.target.value = '';
+        };
+
+        window.removeTempAttachment = function (attId) {
+            tempNoteAttachments = tempNoteAttachments.filter(a => a.id !== attId);
+            renderNoteAttachmentsPreview();
+        };
+
+        function renderNoteAttachmentsPreview() {
+            const wrap = document.getElementById('note-attachments-preview');
+            if (!tempNoteAttachments.length) {
+                wrap.innerHTML = '';
+                return;
+            }
+            wrap.innerHTML = tempNoteAttachments.map(a => {
+                const isImg = (a.type || '').startsWith('image/');
+                return `
+                    <div class="inline-flex items-center space-x-2 px-2.5 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs max-w-full">
+                        ${isImg ? `<img src="${a.dataUrl}" alt="" class="w-6 h-6 rounded object-cover shrink-0">` : `<svg class="w-4 h-4 text-slate-500 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M7 21h10a2 2 0 002-2V9.414a1 1 0 00-.293-.707l-5.414-5.414A1 1 0 0012.586 3H7a2 2 0 00-2 2v14a2 2 0 002 2z"></path></svg>`}
+                        <span class="truncate max-w-[140px] font-medium">${escapeHtml(a.name)}</span>
+                        <span class="text-[10px] text-slate-400 shrink-0">${formatBytes(a.size || 0)}</span>
+                        <button type="button" onclick="removeTempAttachment('${a.id}')" class="text-rose-500 hover:text-rose-600 font-bold ml-1">&times;</button>
+                    </div>
+                `;
+            }).join('');
+        }
 
         window.openNoteModal = function (editId = '') {
             document.getElementById('edit-note-id').value = editId;
@@ -1000,16 +1151,23 @@
                 document.getElementById('note-submit-btn').textContent = 'Save Changes';
                 document.getElementById('note-title').value = n.title || '';
                 document.getElementById('note-body').value = n.body || '';
+                document.getElementById('note-font').value = n.font || 'sans';
                 document.getElementById('note-pinned').checked = !!n.pinned;
+                tempNoteAttachments = Array.isArray(n.attachments) ? n.attachments.map(a => ({ ...a })) : [];
+                previewNoteFont(n.font || 'sans');
                 renderNoteColorOptions(n.color || 'default');
             } else {
                 document.getElementById('note-modal-title').textContent = 'New Note';
                 document.getElementById('note-submit-btn').textContent = 'Save Note';
                 document.getElementById('note-title').value = '';
                 document.getElementById('note-body').value = '';
+                document.getElementById('note-font').value = 'sans';
                 document.getElementById('note-pinned').checked = false;
+                tempNoteAttachments = [];
+                previewNoteFont('sans');
                 renderNoteColorOptions('default');
             }
+            renderNoteAttachmentsPreview();
             const m = document.getElementById('note-modal');
             m.classList.remove('hidden');
             m.classList.add('flex');
@@ -1025,16 +1183,18 @@
             const editId = document.getElementById('edit-note-id').value;
             const title = document.getElementById('note-title').value.trim();
             const body = document.getElementById('note-body').value.trim();
+            const font = document.getElementById('note-font').value || 'sans';
             const color = document.getElementById('note-color').value || 'default';
             const pinned = document.getElementById('note-pinned').checked;
+            const attachments = tempNoteAttachments.map(a => ({ ...a }));
             if (!body) return;
 
             if (editId) {
                 const idx = data.notes.findIndex(x => x.id === editId);
-                if (idx !== -1) data.notes[idx] = { ...data.notes[idx], title, body, color, pinned, updatedAt: Date.now() };
+                if (idx !== -1) data.notes[idx] = { ...data.notes[idx], title, body, font, color, pinned, attachments, updatedAt: Date.now() };
                 showToast('Note updated');
             } else {
-                data.notes.unshift({ id: 'n_' + Date.now(), title, body, color, pinned, updatedAt: Date.now() });
+                data.notes.unshift({ id: 'n_' + Date.now(), title, body, font, color, pinned, attachments, updatedAt: Date.now() });
                 showToast('Note saved');
             }
             closeNoteModal();
@@ -1075,14 +1235,34 @@
             empty.classList.add('hidden');
             grid.innerHTML = filtered.map(n => {
                 const style = (NOTE_STYLES[n.color] || NOTE_STYLES.default).card;
+                const fontCls = FONT_CLASSES[n.font] || 'note-font-sans';
+                const atts = Array.isArray(n.attachments) ? n.attachments : [];
+                const attHtml = atts.length ? `
+                    <div class="mt-3 pt-2.5 border-t border-black/5 dark:border-white/10 space-y-1.5">
+                        ${atts.map(a => {
+                            const isImg = (a.type || '').startsWith('image/');
+                            if (isImg) {
+                                return `<a href="${a.dataUrl}" download="${escapeHtml(a.name)}" class="block rounded-xl overflow-hidden border border-black/10 dark:border-white/10" title="Download ${escapeHtml(a.name)}"><img src="${a.dataUrl}" alt="${escapeHtml(a.name)}" class="w-full max-h-40 object-cover"></a>`;
+                            }
+                            return `<a href="${a.dataUrl}" download="${escapeHtml(a.name)}" class="flex items-center space-x-1.5 px-2.5 py-1.5 rounded-lg bg-black/5 dark:bg-white/10 hover:bg-black/10 dark:hover:bg-white/15 text-xs font-medium text-indigo-700 dark:text-indigo-300 truncate">
+                                <svg class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15.172 7l-6.586 6.586a2 2 0 102.828 2.828l6.414-6.586a4 4 0 00-5.656-5.656l-6.415 6.585a6 6 0 108.486 8.486L20.5 13"></path></svg>
+                                <span class="truncate">${escapeHtml(a.name)}</span>
+                            </a>`;
+                        }).join('')}
+                    </div>
+                ` : '';
+
                 return `
                     <div class="rounded-2xl border p-4 shadow-sm flex flex-col justify-between transition-all hover:shadow-md ${style}">
-                        <div onclick="openNoteModal('${n.id}')" class="cursor-pointer">
-                            <div class="flex items-start justify-between gap-2 mb-1.5">
-                                <h3 class="font-bold text-sm text-slate-900 dark:text-white leading-snug">${escapeHtml(n.title || 'Untitled')}</h3>
-                                ${n.pinned ? '<span class="text-xs px-2 py-0.5 rounded-full bg-indigo-600 text-white font-semibold shrink-0">Pinned</span>' : ''}
+                        <div>
+                            <div onclick="openNoteModal('${n.id}')" class="cursor-pointer">
+                                <div class="flex items-start justify-between gap-2 mb-1.5">
+                                    <h3 class="font-bold text-sm text-slate-900 dark:text-white leading-snug">${escapeHtml(n.title || 'Untitled')}</h3>
+                                    ${n.pinned ? '<span class="text-xs px-2 py-0.5 rounded-full bg-indigo-600 text-white font-semibold shrink-0">Pinned</span>' : ''}
+                                </div>
+                                <p class="text-sm text-slate-700 dark:text-slate-300 whitespace-pre-wrap break-words ${fontCls}">${escapeHtml(n.body)}</p>
                             </div>
-                            <p class="text-sm text-slate-700 dark:text-slate-300 whitespace-pre-wrap break-words">${escapeHtml(n.body)}</p>
+                            ${attHtml}
                         </div>
                         <div class="flex items-center justify-between pt-3 mt-3 border-t border-black/5 dark:border-white/10">
                             <span class="text-[11px] text-slate-400">${n.updatedAt ? new Date(n.updatedAt).toLocaleDateString() : ''}</span>
@@ -1099,6 +1279,21 @@
         };
 
         /** Habit Modal */
+        function renderImportanceOptions(selected) {
+            document.getElementById('input-importance').value = selected;
+            document.getElementById('importance-options').innerHTML = Object.keys(IMPORTANCE_META).map(key => {
+                const meta = IMPORTANCE_META[key];
+                const active = key === selected;
+                return `
+                    <button type="button" onclick="selectImportance('${key}')" class="flex items-center justify-center space-x-1 py-1.5 px-1 rounded-xl text-[11px] font-semibold border transition-all ${active ? 'border-indigo-500 bg-indigo-50 dark:bg-indigo-950/50 text-indigo-700 dark:text-indigo-300 ring-1 ring-indigo-500' : 'border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'}">
+                        <span class="w-2 h-2 rounded-full ${meta.dot}"></span>
+                        <span>${meta.label === 'Important' ? 'High' : meta.label}</span>
+                    </button>
+                `;
+            }).join('');
+        }
+        window.selectImportance = renderImportanceOptions;
+
         function renderColorOptions(selectedColor) {
             document.getElementById('input-color').value = selectedColor;
             document.getElementById('color-options').innerHTML = COLORS.map(c => `
@@ -1116,15 +1311,19 @@
                 document.getElementById('habit-modal-title').textContent = 'Edit Habit';
                 document.getElementById('habit-submit-btn').textContent = 'Save Changes';
                 document.getElementById('input-name').value = h.name;
+                document.getElementById('input-description').value = h.description || '';
                 document.getElementById('input-category').value = h.category || 'General';
                 document.getElementById('input-emoji').value = h.emoji || '';
+                renderImportanceOptions(h.importance || 'none');
                 renderColorOptions(h.color || COLORS[0]);
             } else {
                 document.getElementById('habit-modal-title').textContent = 'New Habit';
                 document.getElementById('habit-submit-btn').textContent = 'Add Habit';
                 document.getElementById('input-name').value = '';
+                document.getElementById('input-description').value = '';
                 document.getElementById('input-category').value = 'Health';
                 document.getElementById('input-emoji').value = '';
+                renderImportanceOptions('none');
                 renderColorOptions(COLORS[0]);
             }
             const m = document.getElementById('habit-modal');
@@ -1142,17 +1341,19 @@
             if (!currentUser) return;
             const editId = document.getElementById('edit-habit-id').value;
             const name = document.getElementById('input-name').value.trim();
+            const description = document.getElementById('input-description').value.trim();
             const category = document.getElementById('input-category').value;
             const emoji = document.getElementById('input-emoji').value.trim();
+            const importance = document.getElementById('input-importance').value || 'none';
             const color = document.getElementById('input-color').value;
             if (!name) return;
 
             if (editId) {
                 const idx = data.habits.findIndex(x => x.id === editId);
-                if (idx !== -1) data.habits[idx] = { ...data.habits[idx], name, category, emoji, color };
+                if (idx !== -1) data.habits[idx] = { ...data.habits[idx], name, description, category, emoji, importance, color };
                 showToast('Habit updated');
             } else {
-                data.habits.push({ id: 'h_' + Date.now(), name, category, emoji, color });
+                data.habits.push({ id: 'h_' + Date.now(), name, description, category, emoji, importance, color });
                 showToast('Habit added');
             }
             closeHabitModal();
@@ -1255,7 +1456,8 @@
 
             const select = document.getElementById('habit-select');
             const prevVal = select.value;
-            select.innerHTML = data.habits.map(h => `<option value="${h.id}">${h.emoji ? h.emoji + ' ' : ''}${escapeHtml(h.name)}</option>`).join('');
+            const sorted = getSortedHabits();
+            select.innerHTML = sorted.map(h => `<option value="${h.id}">${h.emoji ? h.emoji + ' ' : ''}${escapeHtml(h.name)}</option>`).join('');
             if (prevVal && data.habits.some(h => h.id === prevVal)) select.value = prevVal;
             renderHabitChart();
         }
@@ -1352,20 +1554,24 @@
 
             let globalBest = 0;
             const tbody = document.getElementById('scorecard-body');
-            if (data.habits.length === 0) {
+            const sorted = getSortedHabits();
+            if (sorted.length === 0) {
                 tbody.innerHTML = `<tr><td colspan="5" class="py-10 text-center text-slate-400 text-sm">No habits tracked yet.</td></tr>`;
             } else {
-                tbody.innerHTML = data.habits.map(h => {
+                tbody.innerHTML = sorted.map(h => {
                     const st = getStreaks(h.id);
                     if (st.best > globalBest) globalBest = st.best;
                     let hDone30 = 0;
                     last30.forEach(d => { if (data.logs[d] && data.logs[d][h.id]) hDone30++; });
                     const hRate = Math.round((hDone30 / 30) * 100);
+                    const imp = IMPORTANCE_META[h.importance] || IMPORTANCE_META.none;
+                    const showImp = h.importance && h.importance !== 'none';
                     return `
                         <tr class="hover:bg-slate-50 dark:hover:bg-slate-800/40">
                             <td class="py-3.5 px-5 font-semibold text-slate-900 dark:text-white">
                                 <span class="inline-block w-2.5 h-2.5 rounded-full mr-2" style="background-color:${h.color};"></span>
                                 ${h.emoji ? h.emoji + ' ' : ''}${escapeHtml(h.name)}
+                                ${showImp ? `<span class="ml-2 inline-block w-2 h-2 rounded-full ${imp.dot}" title="${imp.label}"></span>` : ''}
                             </td>
                             <td class="py-3.5 px-4 text-center font-medium">${st.current}d</td>
                             <td class="py-3.5 px-4 text-center font-medium">${st.best}d</td>
